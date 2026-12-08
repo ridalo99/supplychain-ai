@@ -1,0 +1,46 @@
+name: Verify procurement workflow
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Build and start the demo stack
+        run: docker compose -p supplychain-ai --env-file .env.example up --build -d
+      - name: Forecast tests
+        run: docker compose -p supplychain-ai --env-file .env.example exec -T forecast python -m pytest -q -p no:cacheprovider
+      - name: API acceptance tests
+        run: python3 demo/e2e.py
+      - name: Install Chromium and run browser tests
+        working-directory: web
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          npm run test:e2e
+      - name: Inventory purchasing acceptance test
+        run: python3 demo/procurement.py
+      - name: Partner recovery test
+        run: python3 demo/recovery.py --project supplychain-ai --terminal
+      - name: Print service logs on failure
+        if: failure()
+        run: docker compose -p supplychain-ai --env-file .env.example logs --tail 100
+      - name: Upload browser failure traces
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-results
+          path: web/test-results/
+          if-no-files-found: ignore
+      - name: Stop verification stack
+        if: always()
+        run: docker compose -p supplychain-ai --env-file .env.example down

@@ -1,0 +1,178 @@
+<header class="top">
+  <div class="top-inner">
+    <div class="brand"><span class="brand-icon" aria-hidden="true">SC</span> SupplyChain AI</div>
+    @if (session(); as user) {
+      <div class="account">
+        <span>{{ user.canPlan ? 'Disposition' : 'Einkauf' }} · {{ user.username }}</span>
+        <button class="light" type="button" [disabled]="busy()" (click)="logout()">Abmelden</button>
+      </div>
+    }
+  </div>
+</header>
+<main>
+  <section class="intro">
+    <div><h1>Beschaffung</h1><p>Absatzdaten prüfen, Lagerbedarf berechnen und Bestellungen freigeben.</p></div>
+    @if (session()) {
+      <button class="secondary" type="button" [disabled]="busy()" (click)="refresh()">Aktualisieren</button>
+    }
+  </section>
+  @if (error()) { <p class="feedback error" role="alert">{{ error() }}</p> }
+  @if (note()) { <p class="feedback" role="status">{{ note() }}</p> }
+  @if (!session()) {
+    <section class="panel login" aria-labelledby="login-title">
+      <h2 id="login-title">Demo-Zugang</h2>
+      <form (ngSubmit)="login()">
+        <label for="username">Benutzername</label>
+        <input id="username" required name="username" autocomplete="username" [(ngModel)]="username">
+        <label for="password">Passwort</label>
+        <input id="password" type="password" required name="password" autocomplete="current-password" [(ngModel)]="password">
+        <button type="submit" [disabled]="busy() || !username || !password">Anmelden</button>
+      </form>
+      <p class="muted">Lokale Demo-Konten für Disposition und Einkauf stehen in der Projektanleitung.</p>
+    </section>
+  } @else {
+    <div class="workspace">
+      <aside class="rail" aria-label="Vorgangsauswahl">
+        @if (session()?.canPlan) {
+          <section class="panel">
+            <h2>Absatz importieren</h2>
+            <p class="muted">Wähle Demodaten oder eine eigene JSON-Datei mit 28–366 lückenlosen Tageswerten.</p>
+            <button type="button" class="secondary" [disabled]="busy()" (click)="sample()">Demodaten laden</button>
+            <button type="button" class="secondary" [disabled]="busy()"
+                    (click)="sample('absatz-challenge-112-tage.json')">Übungsdatei laden</button>
+            <button type="button" class="secondary" [disabled]="busy()"
+                    (click)="sample('beschaffung-demo.json')">Beschaffungsbeispiel laden</button>
+            <details class="file-options">
+              <summary>Eigene JSON-Datei hochladen</summary>
+              <label for="data-file">Absatzdatei</label>
+              <input id="data-file" type="file" accept=".json,application/json" [disabled]="busy()" (change)="file($event)">
+            </details>
+            @if (batch(); as data) { <p class="file-note" role="status">{{ filename() }} · {{ data.days.length }} Tage</p> }
+            <button type="button" [disabled]="busy() || !batch()" (click)="create()">Vorschlag berechnen</button>
+          </section>
+        }
+        <section class="panel cases">
+          <h2>Letzte Vorgänge</h2>
+          @if (!entries().length) { <p class="muted">Noch keine Vorschläge vorhanden.</p> }
+          <ul>
+            @for (item of entries(); track item.id) {
+              <li><button type="button" [class.selected]="proposal()?.id === item.id"
+                          [attr.aria-current]="proposal()?.id === item.id ? 'true' : null"
+                          [disabled]="busy()" (click)="open(item.id)">
+                <span><strong>{{ item.sku }}</strong><small>{{ labels[item.status] }} · {{ item.id.slice(0, 8) }}</small></span>
+                <span>{{ item.quantity }} Stk.</span>
+              </button></li>
+            }
+          </ul>
+        </section>
+      </aside>
+
+      @if (proposal(); as order) {
+        <div class="details">
+          <section class="panel order" aria-labelledby="order-title">
+            <div class="order-head">
+              <div><h2 id="order-title">{{ order.sku }}</h2><p class="muted">{{ order.supplier }}</p></div>
+              <span class="status" [attr.data-state]="order.status">{{ labels[order.status] }}</span>
+            </div>
+            <dl class="metrics">
+              <div><dt>Prognosebedarf</dt><dd>{{ order.forecast.demand | number:'1.0-2' }} <small>Stk.</small></dd></div>
+              <div><dt>Lagerbestand</dt><dd>{{ order.onHand }} <small>Stk.</small></dd></div>
+              <div><dt>Bestellmenge</dt><dd>{{ order.quantity }} <small>Stk.</small></dd></div>
+            </dl>
+            <dl class="facts">
+              <div><dt>Vorgangs-ID</dt><dd>{{ order.id }}</dd></div>
+              <div><dt>Externe Referenz</dt><dd data-testid="reference">{{ order.externalReference || 'Ausstehend' }}</dd></div>
+              <div><dt>Lieferhorizont</dt><dd>{{ order.leadDays }} Tage</dd></div>
+              <div><dt>Letzter Importtag</dt><dd>{{ order.forecast.cutoff }}</dd></div>
+            </dl>
+            @if (session()?.canApprove && order.status === 'PROPOSED' && order.quantity > 0) {
+              <button type="button" [disabled]="busy()" (click)="approve()">Bestellung freigeben</button>
+            }
+            @if (order.status === 'FAILED') {
+              <p class="feedback error">Dem ERP fehlt die Quittung. Der Lieferant kann die Bestellung bereits angenommen haben.</p>
+            } @else if (order.status === 'APPROVED') {
+              <p class="muted delivery-note">Die Bestellung ist zur Übertragung eingeplant. Den aktuellen Stand siehst du nach „Aktualisieren“.</p>
+            }
+            @if (session()?.canApprove && order.status === 'FAILED') {
+              <button type="button" [disabled]="busy()" (click)="retry()">Zustellung wiederholen</button>
+            }
+          </section>
+          @if (comparisonError()) {
+            <section class="panel"><h2>Lieferantenvergleich</h2><p role="status">{{ comparisonError() }}</p></section>
+          }
+          @if (comparison(); as vendors) {
+            <section class="panel" aria-labelledby="suppliers-title">
+              <h2 id="suppliers-title">Lieferantenvergleich</h2>
+              <p class="muted">Demo-Konditionen nach Lieferhorizont und Nettogesamtpreis sortiert.
+                Der Vorschlag bleibt bei {{ vendors.plannedSupplier }}.</p>
+              <ul class="offer-list">
+                @for (offer of vendors.offers; track offer.supplier) {
+                  <li>
+                    <div class="offer-heading">
+                      <strong>{{ offer.supplier }}</strong>
+                      <span class="status" [attr.data-state]="offer.withinHorizon ? 'SENT' : 'FAILED'">
+                        {{ offer.withinHorizon ? 'Im Lieferhorizont' : 'Nach dem Lieferhorizont' }}
+                      </span>
+                    </div>
+                    <dl>
+                      <div><dt>Lieferzeit</dt><dd>{{ offer.leadDays }} Tage · {{ offer.expectedOn }}</dd></div>
+                      <div><dt>Stückpreis</dt><dd>{{ offer.unitPrice | currency:vendors.currency:'symbol':'1.2-2' }}</dd></div>
+                      <div><dt>Mindestmenge</dt><dd>{{ offer.minimumQuantity }} Stk.</dd></div>
+                      <div><dt>Angebotsmenge</dt><dd>{{ offer.orderQuantity }} Stk.</dd></div>
+                      <div><dt>Gesamt netto</dt><dd>{{ offer.netTotal | currency:vendors.currency:'symbol':'1.2-2' }}</dd></div>
+                    </dl>
+                  </li>
+                }
+              </ul>
+            </section>
+          }
+          <section class="panel">
+            <h2>Absatz und Prognose</h2>
+            <sc-forecast-chart [history]="history()" [future]="order.forecast.daily ?? []"
+                               [demand]="order.forecast.demand" [stock]="order.onHand"
+                               [quantity]="order.quantity" [position]="order.inventoryPosition ?? null"
+                               [evaluation]="order.forecast.evaluation" />
+          </section>
+          <section class="panel">
+            <h2>Prognosequalität</h2>
+            @if (order.forecast.evaluation; as evaluation) {
+              <p class="muted">Unabhängiger Test vom {{ evaluation.testStart }} bis {{ evaluation.testEnd }}.
+                Das Modell wurde vorher ausgewählt.</p>
+              <dl class="facts">
+                @for (result of [{ label: 'Gewähltes Modell', metrics: evaluation.selected },
+                                  { label: 'Saisonal-naive Baseline', metrics: evaluation.baseline }]; track result.label) {
+                  <div>
+                    <dt>{{ result.label }}</dt>
+                    <dd>MAE {{ result.metrics.mae | number:'1.2-2' }} Stk.</dd>
+                    <dd>WAPE {{ result.metrics.wape === null ? 'nicht definiert' : (result.metrics.wape | percent:'1.1-1') }}</dd>
+                  </div>
+                }
+              </dl>
+              <p class="muted">MAE misst den mittleren Fehler in Stück. WAPE setzt die Summe der absoluten Fehler
+                ins Verhältnis zum Absatz im Testzeitraum.</p>
+            } @else {
+              <p class="muted">Modellvergleich im gespeicherten Sieben-Tage-Fenster. Neue Vorschläge enthalten
+                zusätzlich einen unabhängigen Test mit MAE und WAPE.</p>
+            }
+            <dl class="facts">
+              <div><dt>Gewähltes Modell</dt><dd>{{ order.forecast.model }}</dd></div>
+              <div><dt>Trend-MAE bei der Auswahl</dt><dd>{{ order.forecast.candidateMae | number:'1.2-2' }} Stk.</dd></div>
+              <div><dt>Baseline-MAE bei der Auswahl</dt><dd>{{ order.forecast.baselineMae | number:'1.2-2' }} Stk.</dd></div>
+            </dl>
+          </section>
+          <section class="panel">
+            <h2>Audit-Verlauf</h2>
+            @if (!audit().length) { <p class="muted">Für diesen Vorschlag wurde noch keine Freigabe erfasst.</p> }
+            <ol class="timeline">
+              @for (row of audit(); track $index) {
+                <li><strong [title]="row.action">{{ auditLabel(row.action) }}</strong><span>{{ row.actor }} · {{ row.occurred_at | date:'short' }}</span></li>
+              }
+            </ol>
+          </section>
+        </div>
+      } @else {
+        <section class="panel empty"><h2>Kein Vorgang ausgewählt</h2><p>Öffne einen vorhandenen Vorschlag aus der Liste.</p></section>
+      }
+    </div>
+  }
+</main>

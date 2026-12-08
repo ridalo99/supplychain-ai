@@ -1,0 +1,55 @@
+<p class="muted">
+  @if (evaluation()) {
+    Tagesmengen in Stück. Auf die sieben Tage der Modellauswahl folgen sieben unabhängige Testtage.
+  } @else {
+    Tagesmengen in Stück. Die letzten sieben Ist-Tage dienten bei diesem Vorschlag dem Modellvergleich.
+  }
+</p>
+<div class="legend" aria-hidden="true">
+  <span><i class="swatch history"></i>Absatz</span>
+  @if (evaluation()) { <span><i class="swatch selection"></i>Modellauswahl</span> }
+  <span><i class="swatch holdout"></i>Testzeitraum</span>
+  @if (future().length) { <span><i class="swatch forecast"></i>Prognose</span> }
+</div>
+<div class="plot" aria-hidden="true">
+  @for (bar of bars(); track bar.date) {
+    <div class="column">
+      <div class="bar" [class]="bar.kind" [style.height.%]="bar.height"
+           [title]="bar.date + ' · ' + labels[bar.kind] + ' · ' + (bar.units | number:'1.0-2') + ' Stk.'"></div>
+    </div>
+  }
+</div>
+<div class="dates" aria-hidden="true">
+  <span>{{ bars()[0]?.date }}</span><span>{{ bars().at(-1)?.date }}</span>
+</div>
+@if (!future().length) {
+  <p class="muted">Bei diesem gespeicherten Vorschlag ist die Prognosesumme verfügbar. Neue Vorschläge enthalten auch Tageswerte.</p>
+}
+<details>
+  <summary>Tageswerte als Tabelle anzeigen</summary>
+  <table>
+    <caption class="sr-only">Historischer Absatz und tägliche Bedarfsprognose</caption>
+    <thead><tr><th scope="col">Datum</th><th scope="col">Reihe</th><th scope="col">Stück</th></tr></thead>
+    <tbody>
+      @for (bar of bars(); track bar.date) {
+        <tr><td>{{ bar.date }}</td><td>{{ labels[bar.kind] }}</td><td>{{ bar.units | number:'1.0-2' }}</td></tr>
+      }
+    </tbody>
+  </table>
+</details>
+<div class="calculation" aria-label="Bestellrechnung">
+  <strong>Bestellrechnung</strong>
+  @if (position(); as inventory) {
+    <dl class="components">
+      <div><dt>Aufgerundeter Bedarf</dt><dd>{{ roundedDemand() | number }}</dd></div>
+      <div><dt>Sicherheitsbestand</dt><dd>+{{ inventory.safetyStock | number }}</dd></div>
+      <div><dt>Reservierungen</dt><dd>+{{ inventory.reserved | number }}</dd></div>
+      <div><dt>Physischer Bestand</dt><dd>−{{ stock() | number }}</dd></div>
+      <div><dt>Offene Zugänge bis {{ inventory.horizonEnd }}</dt><dd>−{{ inventory.inbound | number }}</dd></div>
+    </dl>
+    <p>Bestellmenge <strong>{{ quantity() | number }} Stück</strong></p>
+  } @else {
+    <p>Max(0, {{ roundedDemand() | number }} Bedarf − {{ stock() | number }} Bestand) = <strong>{{ quantity() | number }} Stück</strong></p>
+  }
+  <p class="muted">Prognose {{ demand() | number:'1.0-2' }} Stück, für die Bestellung auf ganze Stück aufgerundet.</p>
+</div>

@@ -1,0 +1,18 @@
+spring:
+  mvc:
+    problemdetails:
+      enabled: true
+  jackson:
+    deserialization:
+      accept-float-as-int: false
+    mapper:
+      allow-coercion-of-scalars: false
+  datasource:
+    hikari:
+      maximum-pool-size: 8
+server:
+  error:
+    include-message: never
+supplychain:
+  forecast-url: ${FORECAST_URL:http://forecast:8000}
+  partner-url: ${PARTNER_URL:http://partner:8000}

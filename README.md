@@ -1,0 +1,104 @@
+# SupplyChain AI – Intelligent ERP & Logistics Platform
+
+Java-21-ERP für die Beschaffungsplanung mit separatem FastAPI-Forecast. Die erste Scheibe importiert Tagesabsatz, berechnet eine Fehlmenge, prüft die Einkaufsrolle und überträgt eine freigegebene Bestellung per REST an eine lokale, persistente Partnersandbox.
+
+**English summary.** A runnable procurement workflow for an ERP portfolio. Angular visualizes historical demand and daily predictions, Java controls authorization and transactional approval, and a FastAPI service compares a statistical model against a seasonal baseline. The integration uses a durable outbox and an idempotent local ERP sandbox.
+
+[Planung und Architektur](docs/planung.md) · [Architekturentscheidungen](docs/adrs.md) · [Testprotokoll](docs/testprotokoll.md)
+
+![Prognosepanel mit historischen Tageswerten, Testzeitraum und 303 Stück Bestellmenge](docs/assets/prognose-demo.png)
+
+## Lokal starten
+
+Docker Desktop starten und im Projektordner ausführen:
+
+```sh
+docker compose --env-file .env.example up --build -d
+```
+
+Die [Beschaffungsoberfläche](http://127.0.0.1:4200) läuft lokal auf Port 4200. Falls dort bereits ein Dienst läuft, lässt sich der Port mit `WEB_PORT` ändern.
+
+| Demo-Konto | Passwort | Aufgabe |
+|---|---|---|
+| `planner` | `local-planner-demo` | Absatzdaten importieren und Vorschläge berechnen |
+| `approver` | `local-approver-demo` | Bestellung freigeben und ERP-Referenz prüfen |
+
+1. Als `planner` anmelden, **Demodaten laden** oder **Übungsdatei laden** wählen und den **Vorschlag berechnen**.
+2. Historischen Absatz, Testzeitraum und tägliche Prognose im Diagramm prüfen. Die Bestellrechnung zeigt, wie die prognostizierte Menge und der Bestand den Vorschlag bestimmen. Danach abmelden und als `approver` anmelden.
+3. Bestellung freigeben, bei Bedarf **Aktualisieren** wählen und die externe Referenz im Vorgang prüfen.
+
+Der [API-Vertrag](http://127.0.0.1:8080/v3/api-docs) wird vom ERP bereitgestellt. Die Demo-Zugangsdaten gelten für den lokalen Betrieb. Für eigene Werte eine ignorierte `.env` verwenden. Die Webanwendung hält Demo-Zugangsdaten im Arbeitsspeicher der Seite. Keycloak/OIDC bleibt eine separate Ausbaustufe.
+
+## Forecast bewerten
+
+Bei neuen Vorschlägen zeigt **Prognosequalität** zwei zeitlich getrennte Sieben-Tage-Fenster. Die ältere Woche entscheidet anhand des MAE zwischen dem Trendmodell und der saisonal-naiven Baseline. Für die spätere Testwoche werden das gewählte Modell und die Baseline getrennt von den Testdaten auf der bis dahin verfügbaren Historie berechnet.
+
+- **MAE** zeigt den durchschnittlichen absoluten Fehler in Stück.
+- **WAPE** teilt die Summe der absoluten Fehler durch den gesamten Ist-Absatz im Prüfzeitraum. Bei null Ist-Absatz ist WAPE undefiniert.
+- Für die anschließende Beschaffungsprognose wird das gewählte Modell mit der vollständigen Importhistorie neu berechnet.
+
+Die Auswertung umfasst einen unabhängigen Zeitschnitt je Vorschlag. Für belastbare Aussagen über viele Produkte folgen mehrere Prognosestichtage und eine Auswertung je Artikelsegment.
+
+## Intelligent Procurement
+
+Als Disposition **Beschaffungsbeispiel laden** und einen Vorschlag für die Kühlmittelpumpe `PMP-450` berechnen. Die Bestellrechnung zeigt, welche Mengen zum Planungshorizont angerechnet werden.
+
+| Größe | Stück |
+|---|---:|
+| Aufgerundeter Prognosebedarf | 348 |
+| Sicherheitsbestand | +35 |
+| Reservierter Bestand | +25 |
+| Physischer Bestand | −140 |
+| Offene Restmenge bis 30. November 2025 | −100 |
+| **Bestellmenge** | **168** |
+
+Ein späterer Zugang über 80 Stück wird erst außerhalb dieses Horizonts erwartet. Die Daten beziehen sich auf das historische Demoszenario und zählen fällige offene Restmengen als erwartete Zugänge. Bei Freigabe wird derselbe Artikel gesperrt und die Bestandsposition erneut geprüft. Neue Zusagen für denselben Horizont können einen älteren Vorschlag veralten lassen. Die genehmigte Menge bleibt als erwarteter Zugang erfasst, solange noch keine Quittierung per Wareneingang oder fachliche Klärung implementiert ist. Die einfache Bestellrechnung älterer Vorschläge bleibt abrufbar.
+
+## Lieferanten vergleichen
+
+Im **Beschaffungsbeispiel** erscheinen unter **Lieferantenvergleich** synthetische Konditionen für dieselbe Bedarfsmenge. Pro Angebot gilt die größere Menge aus Bedarf und Mindestabnahme. Sortiert wird zuerst nach Einhaltung des Lieferhorizonts, dann nach Nettogesamtpreis. Die Preise sind EUR netto ohne Fracht oder Rabatt. Das erwartete Datum ist auf den letzten Importtag bezogen.
+
+Bei einem Bedarf von 168 Stück liegt Elbe Pumpenservice mit 2.024,40 EUR netto auf dem ersten Platz der rechtzeitigen Angebote. Baltik Versorgung hat den niedrigsten Preis, liegt mit zehn Tagen aber hinter dem Sieben-Tage-Horizont. Neckar Industriebedarf erreicht einen niedrigeren Stückpreis als Elbe, erfordert jedoch mindestens 200 Stück.
+
+Der lesende Endpunkt `GET /api/proposals/{uuid}/suppliers` stellt dieselben Fakten für beide Demo-Rollen bereit. Die Anzeige dient dem Vergleich von Konditionen. Der gespeicherte Fachvorschlag verwendet seinen Bezugslieferanten. Für einen späteren agentischen Lieferantenwechsel braucht es eine neue Berechnung und eine erneute Freigabe mit den gewählten Konditionen.
+
+## Prüfungen
+
+Voraussetzungen für den Host sind Python 3.10+ und für die Browsertests Node 24. Bei eigenen Demo-Passwörtern müssen die Testprozesse dieselben Werte über die Umgebung erhalten.
+
+```sh
+python3 demo/e2e.py
+cd web
+npm ci
+npx playwright install chromium
+npm run test:e2e
+```
+
+Der Beschaffungstest `python3 demo/procurement.py` benötigt eine frisch migrierte, getrennte Testdatenbank. Die parallele Freigabe in diesem Test legt einen erwarteten Zugang an.
+
+Der [GitHub-Actions-Workflow](.github/workflows/verify.yml) führt Build, JUnit, pytest, API, Browser und den Partner-Wiederanlauf aus, sobald das Repository auf GitHub eingerichtet ist. Der Wiederanlauf-Test ist separat reproduzierbar. Dazu den Stack mit `docker compose --env-file .env.example -p supplychain-recovery up --build -d` starten und anschließend im Projektordner `python3 demo/recovery.py --project supplychain-recovery` ausführen. Die Partnersandbox wird dabei kurz gestoppt.
+
+Mit `docker compose --env-file .env.example down` beendest du den Standardstack. Die Named Volumes für PostgreSQL und die Partnersandbox erhalten die Demo-Daten.
+
+| Schritt | HTTP | Rolle |
+|---|---|---|
+| Import | `PUT /api/imports/{uuid}` | planner |
+| Forecast und Vorschlag | `PUT /api/proposals/{uuid}` | planner |
+| Fehlgeschlagene Zustellung wieder aufnehmen | `POST /api/proposals/{uuid}/retry` | approver |
+| Freigabe | `POST /api/proposals/{uuid}/approval` | approver |
+| Status | `GET /api/proposals/{uuid}` | beide |
+| Auwie guke ich mir die plattform an und dit | `GET /api/proposals/{uuid}/audit` | beide |
+
+Bei **Zustellung fehlgeschlagen** kann der Einkauf die Zustellung mit derselben Bestell-ID wieder aufnehmen. Der Audit-Eintrag der bisherigen Versuche bleibt erhalten. Der Compose-Recovery-Test mit `--terminal` übt diesen Zustand aus.
+
+## Einsatzgrenzen
+
+Die Demo nutzt synthetische Daten, Beispielpasswörter und eine lokal gebundene Partnersandbox. Das Coderepository kann als Portfolio veröffentlicht werden. Der lokale Demo-Stack ist für den Betrieb auf dem eigenen Rechner vorgesehen. Vor einer öffentlichen Bereitstellung gehören OIDC, TLS, gepflegte Abhängigkeiten sowie erneute Sicherheits- und Integrationstests in den Releaseumfang.
+
+## Im Interview
+
+Die ERP-Transaktion speichert die Freigabe, ihren Audit-Eintrag und den Versandauftrag gemeinsam. Der Poller sperrt genau den ausgewählten Auftrag. Wenn der Partner die Bestellung annimmt und die lokale Speicherung scheitert, verwendet der nächste Versuch dieselbe Bestell-ID. Die Sandbox liefert dieselbe Referenz zurück. Ein externer Dienst muss diese Semantik vertraglich garantieren.
+
+Der Forecast nutzt die vorletzten sieben Tage zur Modellauswahl und prüft das gewählte Modell in der letzten Woche gegen die Baseline. Die zukünftige Prognose verwendet anschließend die gesamte bekannte Reihe. Die ERP-Fachregel verwendet Lieferhorizont und Bestand und speichert ihre Eingaben am Vorschlag, damit die Berechnung später nachvollziehbar bleibt.
+
+Die synthetische Demo rechnet ab dem letzten Importtag mit einem festen Bestandssnapshot. Die erste Scheibe verwendet vorbereitete Stammdaten, einen Bestandssnapshot und lokale Demo-Identitäten. Verschiedene Import-IDs werden unabhängig geplant. Das kann bei überlappender Historie zu konkurrierenden Vorschlägen führen. Die Folgestufe vor einem Pilotbetrieb braucht deshalb eine SKU/Lager-Disposition, die bereits offene Bestellungen einrechnet. Keycloak, RabbitMQ, n8n, pgvector und RAG sind im Backlog. Der [Portfolio-Leitfaden](docs/portfolio.md) ordnet die vorhandenen Projektbelege verschiedenen Einstiegsrollen zu.
