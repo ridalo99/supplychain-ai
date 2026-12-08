@@ -2,7 +2,6 @@
 import base64
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
-from http.client import RemoteDisconnected
 import json
 import math
 import os
@@ -42,7 +41,7 @@ def wait_ready():
         try:
             request("GET", "/v3/api-docs", 200)
             return
-        except (URLError, RemoteDisconnected, TimeoutError):
+        except (URLError, ConnectionError, TimeoutError):
             time.sleep(1)
     raise AssertionError("ERP did not become ready")
 
