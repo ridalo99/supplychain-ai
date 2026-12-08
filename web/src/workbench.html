@@ -3,7 +3,7 @@
     <div class="brand"><span class="brand-icon" aria-hidden="true">SC</span> SupplyChain AI</div>
     @if (session(); as user) {
       <div class="account">
-        <span>{{ user.canPlan ? 'Disposition' : 'Einkauf' }} · {{ user.username }}</span>
+        <span>{{ user.canPlan ? 'Disposition' : (user.canAudit ? 'Revision' : 'Einkauf') }} · {{ user.username }}</span>
         <button class="light" type="button" [disabled]="busy()" (click)="logout()">Abmelden</button>
       </div>
     }
@@ -53,9 +53,22 @@
         }
         <section class="panel cases">
           <h2>Letzte Vorgänge</h2>
-          @if (!entries().length) { <p class="muted">Noch keine Vorschläge vorhanden.</p> }
+          <div class="case-filters">
+            <label for="case-search">Artikel oder Vorgangs-ID suchen</label>
+            <input id="case-search" type="search" [ngModel]="search()" (ngModelChange)="search.set($event)">
+            <label for="case-status">Status</label>
+            <select id="case-status" [ngModel]="statusFilter()" (ngModelChange)="statusFilter.set($event)">
+              <option value="">Alle Status</option>
+              @for (status of statuses; track status) {
+                <option [value]="status">{{ labels[status] }}</option>
+              }
+            </select>
+          </div>
+          @if (!visibleEntries().length) {
+            <p class="muted">{{ entries().length ? 'Keine passenden Vorgänge.' : 'Noch keine Vorschläge vorhanden.' }}</p>
+          }
           <ul>
-            @for (item of entries(); track item.id) {
+            @for (item of visibleEntries(); track item.id) {
               <li><button type="button" [class.selected]="proposal()?.id === item.id"
                           [attr.aria-current]="proposal()?.id === item.id ? 'true' : null"
                           [disabled]="busy()" (click)="open(item.id)">
@@ -72,7 +85,14 @@
           <section class="panel order" aria-labelledby="order-title">
             <div class="order-head">
               <div><h2 id="order-title">{{ order.sku }}</h2><p class="muted">{{ order.supplier }}</p></div>
-              <span class="status" [attr.data-state]="order.status">{{ labels[order.status] }}</span>
+              <div class="order-tools">
+                <span class="status" [attr.data-state]="order.status">{{ labels[order.status] }}</span>
+                @if (session()?.canPlan || session()?.canApprove) {
+                  <button type="button" class="secondary" [disabled]="busy()" (click)="explain()">
+                    {{ explanationLoading() ? 'Erklärung wird geladen' : 'KI-Assistent' }}
+                  </button>
+                }
+              </div>
             </div>
             <dl class="metrics">
               <div><dt>Prognosebedarf</dt><dd>{{ order.forecast.demand | number:'1.0-2' }} <small>Stk.</small></dd></div>
@@ -88,6 +108,15 @@
             @if (session()?.canApprove && order.status === 'PROPOSED' && order.quantity > 0) {
               <button type="button" [disabled]="busy()" (click)="approve()">Bestellung freigeben</button>
             }
+            @if (session()?.canApprove && order.status === 'PROPOSED') {
+              <details class="file-options">
+                <summary>Vorschlag ablehnen</summary>
+                <label for="rejection-reason">Begründung</label>
+                <textarea id="rejection-reason" maxlength="500" rows="3" [(ngModel)]="rejectionReason"></textarea>
+                <button type="button" class="secondary" [disabled]="busy() || !rejectionReason.trim()"
+                        (click)="reject()">Ablehnung speichern</button>
+              </details>
+            }
             @if (order.status === 'FAILED') {
               <p class="feedback error">Dem ERP fehlt die Quittung. Der Lieferant kann die Bestellung bereits angenommen haben.</p>
             } @else if (order.status === 'APPROVED') {
@@ -97,6 +126,29 @@
               <button type="button" [disabled]="busy()" (click)="retry()">Zustellung wiederholen</button>
             }
           </section>
+          @if (explanationLoading() || explanation()) {
+            <section class="panel" aria-labelledby="explanation-title">
+              <h2 id="explanation-title">Erklärung zum Vorschlag</h2>
+              @if (explanationLoading()) { <p class="muted" role="status">Die ERP-Fakten werden geladen.</p> }
+              @if (explanation(); as result) {
+                <div class="explanation" role="status">
+                  @if (result.mode === 'model') {
+                    <p class="muted">KI-gestützte Einordnung · {{ result.model }} · {{ result.tool }}</p>
+                  } @else {
+                    <p class="muted">ERP-Fakten · ohne Modellinterpretation</p>
+                  }
+                  <p>{{ result.interpretation }}</p>
+                  <p>Die ERP-Prognose geht von
+                    {{ result.facts.demand | number:'1.0-2' }} Stk. Bedarf aus. Der physische Bestand beträgt
+                    {{ result.facts.onHand }} Stk.</p>
+                  <a href="#forecast-section">Zur Bestellrechnung</a>
+                  @if (result.facts.offers.length && comparison()) {
+                    · <a href="#suppliers-title">Zum Lieferantenvergleich</a>
+                  }
+                </div>
+              }
+            </section>
+          }
           @if (comparisonError()) {
             <section class="panel"><h2>Lieferantenvergleich</h2><p role="status">{{ comparisonError() }}</p></section>
           }
@@ -126,7 +178,7 @@
               </ul>
             </section>
           }
-          <section class="panel">
+          <section class="panel" id="forecast-section">
             <h2>Absatz und Prognose</h2>
             <sc-forecast-chart [history]="history()" [future]="order.forecast.daily ?? []"
                                [demand]="order.forecast.demand" [stock]="order.onHand"
@@ -165,13 +217,13 @@
             @if (!audit().length) { <p class="muted">Für diesen Vorschlag wurde noch keine Freigabe erfasst.</p> }
             <ol class="timeline">
               @for (row of audit(); track $index) {
-                <li><strong [title]="row.action">{{ auditLabel(row.action) }}</strong><span>{{ row.actor }} · {{ row.occurred_at | date:'short' }}</span></li>
+                <li><strong [title]="row.action">{{ auditLabel(row.action) }}</strong><span>{{ row.actor }} · {{ row.occurred_at | date:'short' }}</span>@if (row.reason) { <p>{{ row.reason }}</p> }</li>
               }
             </ol>
           </section>
         </div>
       } @else {
-        <section class="panel empty"><h2>Kein Vorgang ausgewählt</h2><p>Öffne einen vorhandenen Vorschlag aus der Liste.</p></section>
+        <section class="panel empty"><h2>Kein Vorgang ausgewählt</h2><p>Öffne einen Vorschlag aus der Liste. Für Disposition und Einkauf erscheint der KI-Assistent oben im Vorgang.</p></section>
       }
     </div>
   }

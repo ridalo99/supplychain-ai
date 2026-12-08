@@ -82,3 +82,9 @@ button:disabled { cursor: default; opacity: .58; }
 .offer-list dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 8px; margin: 8px 0 0; }
 .offer-list dt { color: var(--muted); font-size: .79rem; }
 .offer-list dd { margin: 2px 0 0; font-size: .88rem; }
+
+.explanation { display: grid; gap: .35rem; margin-top: .75rem; }
+.order-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: .5rem; }
+#rejection-reason { width: 100%; margin: .4rem 0; padding: .5rem; border: 1px solid var(--line); border-radius: 6px; font: inherit; }
+
+.case-filters select { width: 100%; padding: 8px; border: 1px solid #99a8bf; border-radius: 8px; background: #fff; font: inherit; }

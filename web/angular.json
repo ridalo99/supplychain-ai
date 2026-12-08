@@ -14,6 +14,7 @@
             "index": "src/index.html",
             "tsConfig": "tsconfig.json",
             "outputPath": "dist/workbench",
+            "outputHashing": "all",
             "styles": ["src/styles.css"],
             "assets": [{"glob": "**/*", "input": "public"}]
           }

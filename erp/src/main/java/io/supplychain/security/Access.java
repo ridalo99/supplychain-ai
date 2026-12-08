@@ -16,11 +16,13 @@ import org.springframework.security.web.SecurityFilterChain;
 class Access {
     @Bean
     InMemoryUserDetailsManager demoUsers(@Value("${PLANNER_PASSWORD}") String planner,
-                                         @Value("${APPROVER_PASSWORD}") String approver) {
+                                         @Value("${APPROVER_PASSWORD}") String approver,
+                                         @Value("${AUDITOR_PASSWORD}") String auditor) {
         var encoder = new BCryptPasswordEncoder();
         return new InMemoryUserDetailsManager(
             User.withUsername("planner").password("{bcrypt}" + encoder.encode(planner)).roles("PLANNER").build(),
-            User.withUsername("approver").password("{bcrypt}" + encoder.encode(approver)).roles("APPROVER").build());
+            User.withUsername("approver").password("{bcrypt}" + encoder.encode(approver)).roles("APPROVER").build(),
+            User.withUsername("auditor").password("{bcrypt}" + encoder.encode(auditor)).roles("AUDITOR").build());
     }
 
     @Bean
@@ -30,9 +32,10 @@ class Access {
             .csrf(csrf -> csrf.disable())
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(rules -> rules
-                .requestMatchers(HttpMethod.POST, "/api/proposals/*/approval", "/api/proposals/*/retry").hasRole("APPROVER")
+                .requestMatchers(HttpMethod.POST, "/api/proposals/*/approval", "/api/proposals/*/retry", "/api/proposals/*/rejection").hasRole("APPROVER")
+                .requestMatchers(HttpMethod.POST, "/api/proposals/*/explanation").hasAnyRole("PLANNER", "APPROVER")
                 .requestMatchers(HttpMethod.PUT, "/api/imports/*", "/api/proposals/*").hasRole("PLANNER")
-                .requestMatchers(HttpMethod.GET, "/api/**", "/v3/api-docs").hasAnyRole("PLANNER", "APPROVER")
+                .requestMatchers(HttpMethod.GET, "/api/**", "/v3/api-docs").hasAnyRole("PLANNER", "APPROVER", "AUDITOR")
                 .anyRequest().denyAll())
             .httpBasic(Customizer.withDefaults()).build();
     }

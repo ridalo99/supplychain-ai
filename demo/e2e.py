@@ -15,6 +15,7 @@ BASE = os.environ.get("ERP_URL", "http://127.0.0.1:8080")
 PASSWORDS = {
     "planner": os.environ.get("PLANNER_PASSWORD", "local-planner-demo"),
     "approver": os.environ.get("APPROVER_PASSWORD", "local-approver-demo"),
+    "auditor": os.environ.get("AUDITOR_PASSWORD", "local-auditor-demo"),
 }
 
 
@@ -134,6 +135,22 @@ def main():
     challenging = request("PUT", f"/api/proposals/{challenge_id}", 200)
     assert challenging["quantity"] == 499
     print("PASS 112-day practical exercise, 499-unit proposal")
+
+    rejected_path = f"/api/proposals/{challenge_id}"
+    request("POST", rejected_path + "/explanation", 403, role="auditor")
+    auditor = request("GET", "/api/session", 200, role="auditor")
+    assert auditor["canAudit"] and not auditor["canApprove"] and not auditor["canPlan"]
+    request("POST", rejected_path + "/approval", 403, role="auditor")
+    request("POST", rejected_path + "/rejection", 403, body={"reason": "Außerhalb des Einkaufsplans"})
+    request("POST", rejected_path + "/rejection", 400, role="approver", body={"reason": "  "})
+    rejected = request("POST", rejected_path + "/rejection", 200, role="approver",
+                       body={"reason": "  Außerhalb des Einkaufsplans  "})
+    assert rejected["status"] == "REJECTED" and rejected["externalReference"] is None
+    request("POST", rejected_path + "/approval", 409, role="approver")
+    audit = request("GET", rejected_path + "/audit", 200, role="auditor")
+    assert len(audit) == 1 and audit[0]["action"] == "REJECTED"
+    assert audit[0]["actor"] == "approver" and audit[0]["reason"] == "Außerhalb des Einkaufsplans"
+    print("PASS reviewer isolation, rejection reason and blocked subsequent approval")
 
 
 if __name__ == "__main__":

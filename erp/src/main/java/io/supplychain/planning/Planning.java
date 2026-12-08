@@ -2,6 +2,10 @@ package io.supplychain.planning;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import io.supplychain.HttpClients;
+import io.supplychain.assistance.ProposalExplanation;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import io.supplychain.imports.SalesImports;
 import io.supplychain.sourcing.SupplierOffers;
 import java.security.Principal;
@@ -189,6 +193,9 @@ class Planning {
             .query(String.class).optional()
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Unknown proposal"));
         var proposal = read(id);
+        if (status.equals("REJECTED")) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Rejected proposal cannot be approved");
+        }
         if (!status.equals("PROPOSED")) {
             return proposal;
         }
@@ -222,9 +229,22 @@ class Planning {
         return read(id);
     }
 
+    @Transactional
+    public Proposal reject(UUID id, String actor, String reason) {
+        read(id);
+        int updated = db.sql("update proposal set status = 'REJECTED' where id = ? and status = 'PROPOSED'")
+            .param(id).update();
+        if (updated != 1) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Only draft proposals can be rejected");
+        }
+        db.sql("insert into audit(proposal_id, action, actor, reason) values (?, 'REJECTED', ?, ?)")
+            .params(id, actor, reason.strip()).update();
+        return read(id);
+    }
+
     List<Map<String, Object>> audit(UUID id) {
         read(id);
-        return db.sql("select action, actor, occurred_at from audit where proposal_id = ? order by id")
+        return db.sql("select action, actor, occurred_at, reason from audit where proposal_id = ? order by id")
             .param(id).query().listOfRows();
     }
 }
@@ -234,8 +254,11 @@ class Planning {
 class ProposalApi {
     private final Planning planning;
 
-    ProposalApi(Planning planning) {
+    private final ProposalExplanation explanation;
+
+    ProposalApi(Planning planning, ProposalExplanation explanation) {
         this.planning = planning;
+        this.explanation = explanation;
     }
 
     @PutMapping("/{id}")
@@ -256,6 +279,22 @@ class ProposalApi {
     @PostMapping("/{id}/approval")
     Planning.Proposal approve(@PathVariable UUID id, Principal principal) {
         return planning.approve(id, principal.getName());
+    }
+
+    record Rejection(@NotBlank @Size(max = 500) String reason) {}
+
+    @PostMapping("/{id}/rejection")
+    Planning.Proposal reject(@PathVariable UUID id, Principal principal, @Valid @RequestBody Rejection rejection) {
+        return planning.reject(id, principal.getName(), rejection.reason());
+    }
+
+    @PostMapping("/{id}/explanation")
+    ProposalExplanation.Result explain(@PathVariable UUID id) {
+        var proposal = planning.read(id);
+        return explanation.explain(new ProposalExplanation.Facts(
+            proposal.sku(), proposal.quantity(), proposal.onHand(), proposal.leadDays(),
+            proposal.supplier(), proposal.inventoryPosition(), proposal.forecast().path("demand").asDouble(),
+            proposal.forecast().path("cutoff").asText(), planning.suppliers(id).offers()));
     }
 
     @PostMapping("/{id}/retry")

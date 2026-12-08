@@ -112,3 +112,14 @@ Geprüft am 8. Dezember 2026.
 - Der API-Test bestätigte Authentifizierung, Sortierung nach Lieferhorizont und Nettogesamtpreis, Mindestmenge, erwartetes Datum und Preisberechnung. Nach Deckung der Fehlmenge liefert der Vergleich eine leere Angebotsliste. Parallele Freigaben konnten weiterhin keine zweite Beschaffung anlegen.
 - Das bisherige REST-End-to-End-Szenario lief bis zur externen ERP-Quittung. Chromium bestätigte den sichtbaren Lieferantenvergleich und die weiterhin ausgewiesene Zuordnung des Bestellvorschlags zu seinem Bezugslieferanten.
 - Die Angebote stammen aus der Demo-Migration. Ein externes Angebotssystem und ein LLM-Agent mit Tool Calling bleiben Folgeschritte.
+
+## ERP-Assistenz, Ablehnung und Revision
+
+Geprüft am 8. Dezember 2026 in der lokalen Demo und in getrennten PostgreSQL-Schemata.
+
+- Angular-Produktionsbuild und Java-21-Maven-Build erfolgreich. 4 JUnit- und 5 pytest-Tests bestanden. Der JUnit-Vertrag akzeptiert ausschließlich den lesenden Tool-Namen mit erlaubten Schwerpunkten. Fremde IDs und ein Freigabe-Tool werden abgelehnt.
+- V4 auf der vorhandenen Demo-Datenbank sowie V1 bis V4 in frischen Testschemata erfolgreich migriert. Die API hat die bestehende Beschaffungsstrecke, Vergleiche, Revisionsrechte, den Pflichtgrund bei einer Ablehnung und den Block der nachträglichen Freigabe geprüft.
+- Der Modellversuch mit freier Antwort nannte trotz korrekter Tool-Daten den falschen günstigsten Lieferanten. Im finalen lokalen Wiederholungslauf mit `qwen2.5:3b` akzeptierte das ERP die lesenden Tool-Aufrufe und formulierte die Antwort aus den Originaldaten. Die Bestellmenge wurde mit 168 Stück und Elbe Pumpenservice mit 2.024,40 EUR netto als günstigstes rechtzeitiges Angebot bestätigt.
+- Bei fehlendem oder ungültigem Modellaufruf bleiben die ERP-Fakten sichtbar. Die Freigabe bleibt dem Einkauf vorbehalten.
+- Playwright: 4 bestanden. Der Browser prüfte neben Bestellablauf und Erklärung auch Suche und Statusfilter, die begründete Ablehnung und ihre Anzeige für die Revision.
+- Nach der Platzierung des KI-Assistenten neben dem Vorgangsstatus wurden der Angular-Build und alle vier Chromium-Tests erfolgreich wiederholt. Die lokale Vorführung lieferte das neue Bundle mit inhaltsbezogenem Dateinamen aus.

@@ -106,4 +106,45 @@ test('Beschaffungsbeispiel erklärt Bestand, Reservierungen und offene Zugänge'
   await expect(comparison.getByText('Elbe Pumpenservice')).toBeVisible();
   await expect(comparison.getByText('Nach dem Lieferhorizont')).toBeVisible();
   await expect(comparison.getByText('Der Vorschlag bleibt bei Rhein Pumpentechnik.', { exact: false })).toBeVisible();
+  await page.getByRole('region', { name: 'PMP-450' }).getByRole('button', { name: 'KI-Assistent' }).click();
+  const explanation = page.getByRole('region', { name: 'Erklärung zum Vorschlag' });
+  await expect(explanation.getByRole('link', { name: 'Zur Bestellrechnung' })).toBeVisible({ timeout: 45000 });
+  await expect(explanation.getByRole('link', { name: 'Zum Lieferantenvergleich' })).toBeVisible();
+});
+
+test('Einkauf lehnt einen Vorschlag ab und Revision sieht den Grund', async ({ browser }) => {
+  const planner = await browser.newPage();
+  const approver = await browser.newPage();
+  const auditor = await browser.newPage();
+  try {
+    await planner.goto('/');
+    await login(planner, 'planner');
+    await planner.getByRole('button', { name: 'Demodaten laden' }).click();
+    const creation = planner.waitForResponse(response =>
+      response.request().method() === 'PUT' && response.url().includes('/api/proposals/'));
+    await planner.getByRole('button', { name: 'Vorschlag berechnen' }).click();
+    const { id } = await (await creation).json();
+    const item = new RegExp(id.slice(0, 8));
+
+    await approver.goto('/');
+    await login(approver, 'approver');
+    await approver.getByRole('button', { name: item }).click();
+    await approver.getByText('Vorschlag ablehnen', { exact: true }).click();
+    await approver.getByLabel('Begründung').fill('Menge muss vor Bestellung bestätigt werden');
+    await approver.getByRole('button', { name: 'Ablehnung speichern' }).click();
+    await expect(approver.getByText('Vom Einkauf abgelehnt')).toBeVisible();
+
+    await auditor.goto('/');
+    await auditor.getByLabel('Benutzername').fill('auditor');
+    await auditor.getByLabel('Passwort').fill(process.env['AUDITOR_PASSWORD'] ?? 'local-auditor-demo');
+    await auditor.getByRole('button', { name: 'Anmelden' }).click();
+    await auditor.getByLabel('Artikel oder Vorgangs-ID suchen').fill(id.slice(0, 8));
+    await auditor.getByLabel('Status', { exact: true }).selectOption('REJECTED');
+    await auditor.getByRole('button', { name: item }).click();
+    await expect(auditor.getByText('Menge muss vor Bestellung bestätigt werden')).toBeVisible();
+    await expect(auditor.getByRole('button', { name: 'KI-Assistent' })).toHaveCount(0);
+    await expect(auditor.getByRole('button', { name: 'Bestellung freigeben' })).toHaveCount(0);
+  } finally {
+    await Promise.all([planner.close(), approver.close(), auditor.close()]);
+  }
 });

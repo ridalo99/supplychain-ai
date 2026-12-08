@@ -2,6 +2,7 @@ export interface Session {
   username: string;
   canPlan: boolean;
   canApprove: boolean;
+  canAudit?: boolean;
 }
 
 export interface Day { date: string; units: number }
@@ -11,7 +12,7 @@ export interface Batch {
   days: Day[];
 }
 
-export type Status = 'PROPOSED' | 'APPROVED' | 'SENT' | 'FAILED';
+export type Status = 'PROPOSED' | 'APPROVED' | 'SENT' | 'FAILED' | 'REJECTED';
 export interface Summary {
   id: string;
   sku: string;
@@ -59,10 +60,25 @@ export interface SupplierComparison {
   }[];
 }
 
+export interface Explanation {
+  mode: 'model' | 'facts';
+  model: string | null;
+  tool: string | null;
+  interpretation: string | null;
+  facts: {
+    sku: string;
+    quantity: number;
+    onHand: number;
+    demand: number;
+    offers: SupplierComparison['offers'];
+  };
+}
+
 export interface AuditEntry {
   action: string;
   actor: string;
   occurred_at: string;
+  reason?: string | null;
 }
 
 export class Api {
@@ -112,18 +128,26 @@ export class Api {
     return this.request<Proposal>('/proposals/' + id + '/retry', 'POST');
   }
 
+  reject(id: string, reason: string) {
+    return this.request<Proposal>('/proposals/' + id + '/rejection', 'POST', { reason });
+  }
+
+  explain(id: string) {
+    return this.request<Explanation>('/proposals/' + id + '/explanation', 'POST', undefined, 46000);
+  }
+
   approve(id: string) {
     return this.request<Proposal>('/proposals/' + id + '/approval', 'POST');
   }
 
-  private async request<T>(path: string, method = 'GET', body?: Batch): Promise<T> {
+  private async request<T>(path: string, method = 'GET', body?: Batch | { reason: string }, timeout = 12000): Promise<T> {
     let response: Response;
     try {
       response = await fetch('/api' + path, {
         method, cache: 'no-store', credentials: 'omit',
         headers: { Authorization: this.authorization, 'Content-Type': 'application/json' },
         body: body && JSON.stringify(body),
-        signal: AbortSignal.timeout(12000),
+        signal: AbortSignal.timeout(timeout),
       });
     } catch {
       throw new Error('Das ERP ist momentan nicht erreichbar. Bitte erneut versuchen.');

@@ -21,13 +21,22 @@ Die [Beschaffungsoberfläche](http://127.0.0.1:4200) läuft lokal auf Port 4200.
 | Demo-Konto | Passwort | Aufgabe |
 |---|---|---|
 | `planner` | `local-planner-demo` | Absatzdaten importieren und Vorschläge berechnen |
-| `approver` | `local-approver-demo` | Bestellung freigeben und ERP-Referenz prüfen |
+| `approver` | `local-approver-demo` | Vorschlag freigeben, begründet ablehnen oder Zustellung wiederholen |
+| `auditor` | `local-auditor-demo` | Vorgänge, Audit und Ablehnungsgründe lesen |
 
 1. Als `planner` anmelden, **Demodaten laden** oder **Übungsdatei laden** wählen und den **Vorschlag berechnen**.
 2. Historischen Absatz, Testzeitraum und tägliche Prognose im Diagramm prüfen. Die Bestellrechnung zeigt, wie die prognostizierte Menge und der Bestand den Vorschlag bestimmen. Danach abmelden und als `approver` anmelden.
 3. Bestellung freigeben, bei Bedarf **Aktualisieren** wählen und die externe Referenz im Vorgang prüfen.
 
 Der [API-Vertrag](http://127.0.0.1:8080/v3/api-docs) wird vom ERP bereitgestellt. Die Demo-Zugangsdaten gelten für den lokalen Betrieb. Für eigene Werte eine ignorierte `.env` verwenden. Die Webanwendung hält Demo-Zugangsdaten im Arbeitsspeicher der Seite. Keycloak/OIDC bleibt eine separate Ausbaustufe.
+
+## Entscheidungsoptionen und Assistenz
+
+Die Ansicht **Letzte Vorgänge** filtert die letzten 25 Vorschläge nach Artikel, ID und Status. Einkauf kann einen offenen Vorschlag mit einem Pflichtgrund ablehnen. Revision sieht dieselbe Vorgangshistorie und den protokollierten Grund. Wer eine eigene `.env` verwendet, ergänzt `AUDITOR_PASSWORD`.
+
+**KI-Assistent** oben im geöffneten Vorschlag lädt ERP-Fakten zur Bestellmenge, zum Bestand, zur Prognose und zu den Vergleichsangeboten. Für eine KI-gestützte Schwerpunktwahl kann ein lokal installiertes, toolfähiges Ollama-Modell mit `ERP_OLLAMA_MODEL` konfiguriert werden, zum Beispiel `qwen2.5:3b`. `ERP_OLLAMA_URL` steuert den Modell-Endpunkt. Compose verwendet standardmäßig `http://host.docker.internal:11434`. Das Modell wählt beim Tool-Aufruf optional einen von drei Erklärungsschwerpunkten. Java formuliert die Antwort aus den ERP-Fakten. Ohne Modell oder bei einer ungültigen Modellantwort nutzt Java die Standardreihenfolge.
+
+Das Modell kann ausschließlich das Werkzeug `get_proposal_facts` mit einem optionalen Erklärungsschwerpunkt aufrufen. Java bindet den Aufruf an den aktuell geöffneten Vorschlag. Es gibt keinen Tool-Zugriff auf Freigabe, Ablehnung, Versand oder fremde Vorgänge. Maßgeblich bleiben die sichtbaren ERP-Fakten und der gespeicherte Fachvorschlag. [Ollama Tool Calling](https://docs.ollama.com/capabilities/tool-calling)
 
 ## Forecast bewerten
 
@@ -85,9 +94,11 @@ Mit `docker compose --env-file .env.example down` beendest du den Standardstack.
 | Import | `PUT /api/imports/{uuid}` | planner |
 | Forecast und Vorschlag | `PUT /api/proposals/{uuid}` | planner |
 | Fehlgeschlagene Zustellung wieder aufnehmen | `POST /api/proposals/{uuid}/retry` | approver |
+| Begründete Ablehnung | `POST /api/proposals/{uuid}/rejection` | approver |
+| Erklärung | `POST /api/proposals/{uuid}/explanation` | planner, approver |
 | Freigabe | `POST /api/proposals/{uuid}/approval` | approver |
-| Status | `GET /api/proposals/{uuid}` | beide |
-| Auwie guke ich mir die plattform an und dit | `GET /api/proposals/{uuid}/audit` | beide |
+| Status | `GET /api/proposals/{uuid}` | planner, approver, auditor |
+| Auwie guke ich mir die plattform an und dit | `GET /api/proposals/{uuid}/audit` | planner, approver, auditor |
 
 Bei **Zustellung fehlgeschlagen** kann der Einkauf die Zustellung mit derselben Bestell-ID wieder aufnehmen. Der Audit-Eintrag der bisherigen Versuche bleibt erhalten. Der Compose-Recovery-Test mit `--terminal` übt diesen Zustand aus.
 

@@ -45,6 +45,11 @@ def main():
     assert minimum["minimumQuantity"] == minimum["orderQuantity"] == 200 and minimum["netTotal"] == 2380
     assert late["withinHorizon"] is False and late["netTotal"] < best["netTotal"], late
     assert best["expectedOn"] == "2025-11-29", best
+    explanation = request("POST", f"/api/proposals/{drafts[0]['id']}/explanation", 200)
+    assert explanation["mode"] in ("facts", "model")
+    assert explanation["facts"]["quantity"] == 168
+    assert explanation["facts"]["offers"] == comparison["offers"]
+    assert "Elbe Pumpenservice hat das günstigste rechtzeitige Angebot" in explanation["interpretation"]
     with ThreadPoolExecutor(max_workers=2) as pool:
         assert sorted(pool.map(approve, drafts)) == [200, 409]
     replanned = propose(payload)
