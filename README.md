@@ -1,22 +1,29 @@
-# SupplyChain AI – Intelligent ERP & Logistics Platform
+# SupplyChain AI – ERP-Beschaffung und Prognose
 
-Java-21-ERP für die Beschaffungsplanung mit separatem FastAPI-Forecast. Die erste Scheibe importiert Tagesabsatz, berechnet eine Fehlmenge, prüft die Einkaufsrolle und überträgt eine freigegebene Bestellung per REST an eine lokale, persistente Partnersandbox.
+[![Build, API- und Browsertests](https://github.com/ridalo99/supplychain-ai/actions/workflows/verify.yml/badge.svg?branch=main)](https://github.com/ridalo99/supplychain-ai/actions/workflows/verify.yml)
 
-**English summary.** A runnable procurement workflow for an ERP portfolio. Angular visualizes historical demand and daily predictions, Java controls authorization and transactional approval, and a FastAPI service compares a statistical model against a seasonal baseline. The integration uses a durable outbox and an idempotent local ERP sandbox.
+Eine lokale Beschaffungs-Demo: Die Disposition berechnet aus Absatz und Bestand einen Bestellvorschlag. Nur der Einkauf darf ihn freigeben. Die App überträgt die Bestellung dann an eine lokale ERP-Sandbox und speichert deren Referenz. Die Revision liest den Verlauf. Der Assistent erklärt vorhandene ERP-Fakten, kann aber keine Bestellung auslösen.
 
-[Planung und Architektur](docs/planung.md) · [Architekturentscheidungen](docs/adrs.md) · [Testprotokoll](docs/testprotokoll.md)
+[▶ 29-Sekunden-Demo (MP4)](docs/assets/supplychain-demo.mp4?raw=true) · [Lokal starten](#lokal-starten) · [Architektur](#architektur)
 
-![Prognosepanel mit historischen Tageswerten, Testzeitraum und 303 Stück Bestellmenge](docs/assets/prognose-demo.png)
+## Demo
+
+Die Demo zeigt fünf Ansichten aus der lokal laufenden App und nutzt synthetische Daten. Der Beispielvorschlag zeigt **303 Stück**: 348 Stück prognostizierter Bedarf minus 45 Stück Bestand. Die Erklärung im Video läuft ohne Modellinterpretation. Nach der Freigabe durch den Einkauf liefert die lokale Partnersandbox eine ERP-Referenz.
+
+[![Prognosepanel mit historischen Tageswerten und 303 Stück Bestellmenge](docs/assets/prognose-demo.png)](docs/assets/supplychain-demo.mp4?raw=true)
 
 ## Lokal starten
 
-Docker Desktop starten und im Projektordner ausführen:
+**Voraussetzungen:** Git und laufendes Docker mit Compose v2 (z. B. Docker Desktop). Für den ersten Build ist Internetzugriff nötig. Ollama ist optional.
 
 ```sh
+git clone https://github.com/ridalo99/supplychain-ai.git
+cd supplychain-ai
 docker compose --env-file .env.example up --build -d
+docker compose --env-file .env.example ps
 ```
 
-Die [Beschaffungsoberfläche](http://127.0.0.1:4200) läuft lokal auf Port 4200. Falls dort bereits ein Dienst läuft, lässt sich der Port mit `WEB_PORT` ändern.
+Die [Beschaffungsoberfläche](http://127.0.0.1:4200) läuft lokal auf Port 4200. Falls 4200 oder 8080 belegt ist, starte z. B. mit `WEB_PORT=4201 ERP_PORT=8081 docker compose --env-file .env.example up -d` (macOS/Linux) und öffne Port 4201.
 
 | Demo-Konto | Passwort | Aufgabe |
 |---|---|---|
@@ -29,6 +36,19 @@ Die [Beschaffungsoberfläche](http://127.0.0.1:4200) läuft lokal auf Port 4200.
 3. Bestellung freigeben, bei Bedarf **Aktualisieren** wählen und die externe Referenz im Vorgang prüfen.
 
 Der [API-Vertrag](http://127.0.0.1:8080/v3/api-docs) wird vom ERP bereitgestellt. Die Demo-Zugangsdaten gelten für den lokalen Betrieb. Für eigene Werte eine ignorierte `.env` verwenden. Die Webanwendung hält Demo-Zugangsdaten im Arbeitsspeicher der Seite. Keycloak/OIDC bleibt eine separate Ausbaustufe.
+
+Bei Startproblemen hilft `docker compose --env-file .env.example logs -f web erp db forecast partner`. Zum Stoppen: `docker compose --env-file .env.example down`. Die Demo-Daten bleiben in den Volumes gespeichert.
+
+## Architektur
+
+![Angular, Spring Boot und FastAPI: vom Absatzimport bis zur ERP-Quittung](docs/assets/architecture.svg)
+
+1. **Planung:** Angular schickt Absatzdaten an Spring Boot. Java ruft FastAPI für die Prognose auf und berechnet aus Prognose und Bestandsposition die Bestellmenge.
+2. **Entscheidung:** Java prüft die Rolle und schreibt Freigabe, Audit-Eintrag und Versandauftrag in einer PostgreSQL-Transaktion.
+3. **Versand:** Der Dispatcher sendet per REST an die lokale Partnersandbox. Wiederholungen verwenden dieselbe Bestell-ID, sodass die Sandbox dieselbe Referenz zurückliefert, statt eine zweite Bestellung anzulegen.
+4. **Erklärung:** Ollama kann optional einen Erklärungsschwerpunkt auswählen. Java formuliert die Antwort aus den ERP-Fakten. Der Assistent hat keine Schreibrechte für Bestellungen.
+
+[Planung und Architekturdetails](docs/planung.md) · [Architekturentscheidungen](docs/adrs.md) · [Testprotokoll](docs/testprotokoll.md)
 
 ## Entscheidungsoptionen und Assistenz
 
@@ -69,7 +89,7 @@ Im **Beschaffungsbeispiel** erscheinen unter **Lieferantenvergleich** synthetisc
 
 Bei einem Bedarf von 168 Stück liegt Elbe Pumpenservice mit 2.024,40 EUR netto auf dem ersten Platz der rechtzeitigen Angebote. Baltik Versorgung hat den niedrigsten Preis, liegt mit zehn Tagen aber hinter dem Sieben-Tage-Horizont. Neckar Industriebedarf erreicht einen niedrigeren Stückpreis als Elbe, erfordert jedoch mindestens 200 Stück.
 
-Der lesende Endpunkt `GET /api/proposals/{uuid}/suppliers` stellt dieselben Fakten für beide Demo-Rollen bereit. Die Anzeige dient dem Vergleich von Konditionen. Der gespeicherte Fachvorschlag verwendet seinen Bezugslieferanten. Für einen späteren agentischen Lieferantenwechsel braucht es eine neue Berechnung und eine erneute Freigabe mit den gewählten Konditionen.
+Der lesende Endpunkt `GET /api/proposals/{uuid}/suppliers` stellt dieselben Fakten für berechtigte Demo-Rollen bereit. Die Anzeige dient dem Vergleich von Konditionen. Der gespeicherte Fachvorschlag verwendet seinen Bezugslieferanten. Für einen späteren agentischen Lieferantenwechsel braucht es eine neue Berechnung und eine erneute Freigabe mit den gewählten Konditionen.
 
 ## Prüfungen
 
@@ -98,7 +118,7 @@ Mit `docker compose --env-file .env.example down` beendest du den Standardstack.
 | Erklärung | `POST /api/proposals/{uuid}/explanation` | planner, approver |
 | Freigabe | `POST /api/proposals/{uuid}/approval` | approver |
 | Status | `GET /api/proposals/{uuid}` | planner, approver, auditor |
-| Auwie guke ich mir die plattform an und dit | `GET /api/proposals/{uuid}/audit` | planner, approver, auditor |
+| Audit-Verlauf | `GET /api/proposals/{uuid}/audit` | planner, approver, auditor |
 
 Bei **Zustellung fehlgeschlagen** kann der Einkauf die Zustellung mit derselben Bestell-ID wieder aufnehmen. Der Audit-Eintrag der bisherigen Versuche bleibt erhalten. Der Compose-Recovery-Test mit `--terminal` übt diesen Zustand aus.
 
