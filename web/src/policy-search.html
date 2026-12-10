@@ -1,0 +1,43 @@
+<section class="panel policy-panel" aria-labelledby="page-title">
+  <p class="muted">Frage nach einer Regel. Die Antwort zeigt den passenden Auszug aus den Demo-Richtlinien.</p>
+  <form class="policy-form" (ngSubmit)="ask()">
+    <label for="policy-question">Frage zu den Einkaufsrichtlinien</label>
+    <input id="policy-question" maxlength="300" name="question" [(ngModel)]="question">
+    <div class="policy-actions">
+      <button type="submit" [disabled]="busy() || !question.trim()">Richtlinien durchsuchen</button>
+      <button type="button" class="secondary" [disabled]="busy()"
+              (click)="ask('Was gilt bei einer verspäteten Lieferung nach dem Lieferhorizont?')">
+        Beispielfrage zum Lieferhorizont
+      </button>
+    </div>
+  </form>
+  @if (busy()) { <p class="muted" role="status">Die Richtlinien werden geprüft.</p> }
+  @if (error()) { <p class="feedback error" role="alert">{{ error() }}</p> }
+  @if (answer(); as result) {
+    @if (result.selected; as selected) {
+      <div class="policy-answer" role="status">
+        <p class="muted">{{ result.mode === 'model' ? 'KI-gestützte Quellenauswahl' : 'Quellenauswahl per Volltextsuche' }}</p>
+        <h3>{{ selected.heading }}</h3>
+        <p>{{ selected.body }}</p>
+        <p class="muted">{{ selected.title }} · Version {{ selected.version }} · Abschnitt {{ selected.section }}</p>
+      </div>
+      <div class="policy-sources" aria-label="Gefundene Quellen">
+        @for (source of result.sources; track source.document + '/' + source.version + '/' + source.section) {
+          <button type="button" class="secondary" [disabled]="busy()" (click)="read(source)">
+            Quelle öffnen · {{ source.document }} / {{ source.version }} / {{ source.section }}
+          </button>
+        }
+      </div>
+    } @else {
+      <p role="status">In deinen verfügbaren Richtlinien wurde kein passender Abschnitt gefunden.</p>
+    }
+  }
+  @if (openSource(); as source) {
+    <article class="policy-source" aria-label="Geöffnete Quelle">
+      <h3>{{ source.title }}</h3>
+      <p class="muted">Version {{ source.version }} · Abschnitt {{ source.section }}</p>
+      <strong>{{ source.heading }}</strong>
+      <p>{{ source.body }}</p>
+    </article>
+  }
+</section>

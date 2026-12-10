@@ -2,12 +2,18 @@ package io.supplychain.planning;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import io.supplychain.HttpClients;
+import io.supplychain.assistance.ProposalAssistant;
 import io.supplychain.assistance.ProposalExplanation;
+import io.supplychain.knowledge.PolicyKnowledge;
+import io.supplychain.receiving.Receipts;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Size;
 import io.supplychain.imports.SalesImports;
 import io.supplychain.sourcing.SupplierOffers;
+import io.supplychain.sourcing.DeliveryScenario;
 import java.security.Principal;
 import java.time.LocalDate;
 import java.util.List;
@@ -17,6 +23,7 @@ import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
@@ -165,17 +172,17 @@ class Planning {
     }
 
     private void commitInbound(Proposal proposal) {
-        if (proposal.inventoryPosition() == null) return;
         // Serialize coverage checks and new receipts for proposals of the same SKU.
         db.sql("select sku from product where sku = ? for update").param(proposal.sku())
             .query(String.class).single();
         var current = stock(proposal.sku());
         var snapshot = proposal.inventoryPosition();
-        var horizonEnd = LocalDate.parse(snapshot.path("horizonEnd").asText());
-        var expected = new InventoryPosition(snapshot.path("reserved").asInt(),
-            snapshot.path("safetyStock").asInt(), snapshot.path("inbound").asLong(), horizonEnd);
-        var position = position(proposal.sku(), horizonEnd);
-        if (!expected.equals(position) || current.onHand() != proposal.onHand() || current.leadDays() != proposal.leadDays()
+        var horizonEnd = LocalDate.parse(proposal.forecast().path("cutoff").asText()).plusDays(proposal.leadDays());
+        var expected = snapshot == null ? null : new InventoryPosition(snapshot.path("reserved").asInt(),
+            snapshot.path("safetyStock").asInt(), snapshot.path("inbound").asLong(),
+            LocalDate.parse(snapshot.path("horizonEnd").asText()));
+        if ((expected != null && !expected.equals(position(proposal.sku(), horizonEnd)))
+            || current.onHand() != proposal.onHand() || current.leadDays() != proposal.leadDays()
             || !current.supplier().equals(proposal.supplier())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                 "Inventory position changed. Create a new proposal using the same sales series.");
@@ -253,12 +260,21 @@ class Planning {
 @RequestMapping("/api/proposals")
 class ProposalApi {
     private final Planning planning;
+    private final Worklist worklist;
 
     private final ProposalExplanation explanation;
+    private final ProposalAssistant assistant;
+    private final Receipts receipts;
+    private final PolicyKnowledge policies;
 
-    ProposalApi(Planning planning, ProposalExplanation explanation) {
+    ProposalApi(Planning planning, ProposalExplanation explanation, Worklist worklist, ProposalAssistant assistant,
+                Receipts receipts, PolicyKnowledge policies) {
         this.planning = planning;
         this.explanation = explanation;
+        this.worklist = worklist;
+        this.assistant = assistant;
+        this.receipts = receipts;
+        this.policies = policies;
     }
 
     @PutMapping("/{id}")
@@ -269,6 +285,14 @@ class ProposalApi {
     @GetMapping
     List<Planning.Summary> recent() {
         return planning.recent();
+    }
+
+    @GetMapping("/worklist")
+    Worklist.Result worklist(@RequestParam(defaultValue = "ALL") Worklist.Queue queue,
+                             @RequestParam(required = false) Worklist.Status status,
+                             @RequestParam(defaultValue = "") @Size(max = 100) String q,
+                             @RequestParam(defaultValue = "1") @Min(1) int page) {
+        return worklist.find(queue, status, q, page);
     }
 
     @GetMapping("/{id}")
@@ -290,11 +314,69 @@ class ProposalApi {
 
     @PostMapping("/{id}/explanation")
     ProposalExplanation.Result explain(@PathVariable UUID id) {
+        return explanation.explain(facts(planning.read(id)));
+    }
+
+    record AssistantQuestion(@NotBlank @Size(max = 300) String question, @Min(0) @Max(28) Integer delayDays) {}
+
+    @PostMapping("/{id}/assistant")
+    ProposalAssistant.Reply ask(@PathVariable UUID id, @Valid @RequestBody AssistantQuestion input, Authentication user) {
         var proposal = planning.read(id);
-        return explanation.explain(new ProposalExplanation.Facts(
+        var selection = input.delayDays() == null ? assistant.select(input.question().strip())
+            : assistant.selectDelay(input.delayDays());
+        boolean purchasing = user.getAuthorities().stream().anyMatch(role -> role.getAuthority().equals("ROLE_APPROVER"));
+        return switch (selection.tool()) {
+            case RECEIVING -> {
+                if (!proposal.status().equals("SENT")) {
+                    yield assistant.reply(selection, "Der Wareneingang ist nach bestätigter ERP-Zustellung verfügbar.", null, null);
+                }
+                var stock = receipts.read(id);
+                yield assistant.reply(selection,
+                    "Bestellt: %d Stück. Eingegangen: %d Stück. Offen: %d Stück. Aktueller Lagerbestand: %d Stück."
+                        .formatted(stock.ordered(), stock.received(), stock.remaining(), stock.onHand()), "receiving", null);
+            }
+            case DELAY -> scenario(proposal, input.delayDays(), selection, purchasing);
+            case FACTS -> assistant.reply(selection, explanation.factsOnly(facts(proposal)).interpretation(), "forecast", null);
+            case POLICY -> {
+                var sources = policies.find(input.question(), purchasing);
+                if (sources.isEmpty()) {
+                    yield assistant.reply(selection, "In deinen verfügbaren Richtlinien wurde kein passender Abschnitt gefunden.", null, null);
+                }
+                var source = sources.getFirst();
+                yield assistant.reply(selection, source.body(), null, source);
+            }
+        };
+    }
+
+    private ProposalAssistant.Reply scenario(Planning.Proposal proposal, Integer delayDays,
+                                            ProposalAssistant.Selection selection, boolean purchasing) {
+        if (!proposal.status().equals("PROPOSED") || proposal.quantity() <= 0) {
+            return assistant.reply(selection, "Der Lieferverzug-Check ist bei offenen Vorschlägen mit Bestellbedarf verfügbar.",
+                null, null);
+        }
+        if (delayDays == null) {
+            return assistant.reply(selection, "Wähle im Lieferverzug-Check die Anzahl der Kalendertage aus.",
+                null, null);
+        }
+        var cutoff = LocalDate.parse(proposal.forecast().path("cutoff").asText());
+        var snapshot = proposal.inventoryPosition();
+        var horizonEnd = snapshot == null ? cutoff.plusDays(proposal.leadDays())
+            : LocalDate.parse(snapshot.path("horizonEnd").asText());
+        var result = DeliveryScenario.compare(cutoff, horizonEnd, proposal.leadDays(), proposal.quantity(),
+            delayDays, planning.suppliers(proposal.id()));
+        String message = result.simulatedShortage() > 0
+            ? "Die Lieferung liegt außerhalb des Planungshorizonts. Bis dahin bleiben %d Stück ungedeckt."
+                .formatted(result.simulatedShortage())
+            : "Die simulierte Lieferung deckt die Bestellmenge bis zum Planungshorizont.";
+        return assistant.reply(selection, message, "forecast",
+            policies.read("EINKAUF-01", 1, 1, purchasing).orElse(null), result);
+    }
+
+    private ProposalExplanation.Facts facts(Planning.Proposal proposal) {
+        return new ProposalExplanation.Facts(
             proposal.sku(), proposal.quantity(), proposal.onHand(), proposal.leadDays(),
             proposal.supplier(), proposal.inventoryPosition(), proposal.forecast().path("demand").asDouble(),
-            proposal.forecast().path("cutoff").asText(), planning.suppliers(id).offers()));
+            proposal.forecast().path("cutoff").asText(), planning.suppliers(proposal.id()).offers());
     }
 
     @PostMapping("/{id}/retry")

@@ -1,0 +1,118 @@
+@if (sku()) {
+  <a class="back-link" [href]="baseHref()" (click)="openArticle.emit({ event: $event })">← Zurück zu den Artikeln</a>
+}
+@if (!sku()) {
+  <section class="panel" aria-labelledby="stock-catalog-title">
+    <div class="order-head">
+      <h2 id="stock-catalog-title">Artikelübersicht</h2>
+      <button type="button" class="secondary" [disabled]="loading()" (click)="refresh()">Bestände aktualisieren</button>
+    </div>
+    <div class="inventory-filters">
+      <label for="stock-search">Artikel suchen</label>
+      <input id="stock-search" type="search" maxlength="100" placeholder="Artikelnummer oder Name"
+             [ngModel]="search()" (ngModelChange)="changeSearch($event)">
+      <label class="stock-toggle">
+        <input type="checkbox" [ngModel]="openOnly()" (ngModelChange)="changeOpenOnly($event)"> Nur Artikel mit offenen Lieferungen
+      </label>
+    </div>
+    @if (loading()) {
+      <p class="muted" role="status">Artikel werden geladen.</p>
+    } @else if (error()) {
+      <p class="feedback error" role="alert">{{ error() }}</p>
+    } @else if (catalog(); as result) {
+      @if (result.total) {
+        <p class="muted" role="status">{{ result.total }} Artikel</p>
+        <ul class="stock-list">
+          @for (article of result.items; track article.sku) {
+            <li><a [href]="articleHref(article.sku)" (click)="openArticle.emit({ event: $event, sku: article.sku })">
+              <span><strong>{{ article.name }}</strong><small>{{ article.sku }}</small></span>
+              <span><strong>{{ article.onHand }} Stk.</strong><small>Physischer Bestand</small></span>
+              <span><strong>{{ article.open }} Stk.</strong><small>Offener Zugang</small></span>
+            </a></li>
+          }
+        </ul>
+        @if (result.pages > 1) {
+          <nav class="list-pages" aria-label="Artikelseiten">
+            <button type="button" class="secondary" [disabled]="result.page === 1" (click)="page.set(result.page - 1)">Vorherige Seite</button>
+            <span>Seite {{ result.page }} von {{ result.pages }}</span>
+            <button type="button" class="secondary" [disabled]="result.page === result.pages" (click)="page.set(result.page + 1)">Nächste Seite</button>
+          </nav>
+        }
+      } @else {
+        <p class="muted" role="status">Keine passenden Artikel gefunden.</p>
+      }
+    }
+  </section>
+} @else if (loading()) {
+  <p class="muted" role="status">Artikeldaten werden geladen.</p>
+} @else if (error()) {
+  <p class="feedback error" role="alert">{{ error() }}</p>
+  <button type="button" class="secondary" (click)="refresh()">Erneut versuchen</button>
+} @else if (detail(); as data) {
+  <div class="details inventory-details">
+    <section class="panel" aria-labelledby="stock-article-title">
+      <div class="order-head">
+        <div>
+          <h2 id="stock-article-title">{{ data.article.name }}</h2>
+          <p class="muted">{{ data.article.sku }}</p>
+        </div>
+        <button type="button" class="secondary" (click)="refresh()">Bestand aktualisieren</button>
+      </div>
+      <dl class="facts receipt-facts">
+        <div><dt>Physischer Bestand</dt><dd>{{ data.article.onHand }} Stück</dd></div>
+        <div><dt>Reserviert</dt><dd>{{ data.article.reserved }} Stück</dd></div>
+        <div><dt>Offener Zugang</dt><dd>{{ data.article.open }} Stück</dd></div>
+      </dl>
+    </section>
+    <section class="panel" aria-labelledby="stock-incoming-title">
+      <h2 id="stock-incoming-title">Offene Zugänge</h2>
+      @if (data.inbound.length) {
+        <ul class="stock-list">
+          @for (item of data.inbound; track item.reference) {
+            <li class="stock-row">
+              <div><strong>{{ item.remaining }} Stück offen</strong>
+                <small>Geplant für {{ item.expectedOn | date:'dd.MM.yyyy' }} · {{ statusLabel(item.status) }}</small>
+                <small>{{ item.externalReference || (item.proposalId ? item.reference.slice(0, 8) : item.reference) }}</small>
+              </div>
+              @if (item.proposalId; as id) {
+                <a class="stock-link" [href]="proposalHref(id, item.status === 'SENT')"
+                   (click)="openProposal.emit({ event: $event, id, receipt: item.status === 'SENT' })">
+                  {{ item.status !== 'SENT' ? 'Bestellung ansehen' : canReceive() ? 'Lieferung erfassen' : 'Wareneingang ansehen' }}
+                </a>
+              }
+            </li>
+          }
+        </ul>
+      } @else {
+        <p class="muted">Für diesen Artikel sind keine Lieferungen offen.</p>
+      }
+    </section>
+    <section class="panel" aria-labelledby="stock-history-title">
+      <h2 id="stock-history-title">Bestandsverlauf</h2>
+      @if (data.movements.length) {
+        @if (data.movementTotal > data.movements.length) {
+          <p class="muted">{{ data.movements.length }} neueste Buchungen von {{ data.movementTotal }}</p>
+        }
+        <ul class="stock-list">
+          @for (movement of data.movements; track movement.proposalId + '/' + movement.id + '/' + movement.receiptId) {
+            <li class="stock-row">
+              <div><strong>{{ movement.quantity > 0 ? '+' : '−' }}{{ movement.quantity > 0 ? movement.quantity : -movement.quantity }} Stück</strong>
+                <small>{{ movement.bookedAt | date:'short' }} · {{ movement.actor }}</small>
+                @if (movement.deliveryNote) { <small>Lieferschein {{ movement.deliveryNote }}</small> }
+                @if (movement.receiptId) {
+                  <small>Gegenbuchung zu <code [title]="movement.receiptId">{{ movement.receiptId.slice(0, 8) }}</code> · {{ movement.reason }}</small>
+                } @else {
+                  <small>Buchung <code [title]="movement.id">{{ movement.id.slice(0, 8) }}</code></small>
+                }
+              </div>
+              <a class="stock-link" [href]="proposalHref(movement.proposalId, true)"
+                 (click)="openProposal.emit({ event: $event, id: movement.proposalId, receipt: true })">Bestellung {{ movement.proposalId.slice(0, 8) }}</a>
+            </li>
+          }
+        </ul>
+      } @else {
+        <p class="muted">Für diesen Artikel wurden noch keine Wareneingänge erfasst.</p>
+      }
+    </section>
+  </div>
+}

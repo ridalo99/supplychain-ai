@@ -123,3 +123,114 @@ Geprüft am 8. Dezember 2026 in der lokalen Demo und in getrennten PostgreSQL-Sc
 - Bei fehlendem oder ungültigem Modellaufruf bleiben die ERP-Fakten sichtbar. Die Freigabe bleibt dem Einkauf vorbehalten.
 - Playwright: 4 bestanden. Der Browser prüfte neben Bestellablauf und Erklärung auch Suche und Statusfilter, die begründete Ablehnung und ihre Anzeige für die Revision.
 - Nach der Platzierung des KI-Assistenten neben dem Vorgangsstatus wurden der Angular-Build und alle vier Chromium-Tests erfolgreich wiederholt. Die lokale Vorführung lieferte das neue Bundle mit inhaltsbezogenem Dateinamen aus.
+
+## Geführte Demo und Vorgangslink
+
+Geprüft am 9. Dezember 2026 mit der nativen lokalen Vorführung und einer getrennten Browser-Testinstanz.
+
+- Angular-Produktionsbuild erfolgreich. 4 JUnit-, 5 pytest- und 4 Playwright-Tests bestanden. pytest meldete die bestehende Starlette-/AnyIO-Warnung.
+- Die geführte Demo lud Demodaten, berechnete den Vorschlag und zeigte einen Link mit der gespeicherten UUID. Der Rollenwechsel übernahm den Vorgang. Eine separate Einkaufssitzung öffnete denselben Vorgang über den Link.
+- Der Chromium-Test simulierte bei der ersten Abfrage nach Freigabe eine ausstehende Bestätigung. Anschließend erschien die echte ERP-Referenz automatisch über die nächste Statusabfrage. Ein manueller Klick auf „Aktualisieren“ war im Test nicht nötig.
+- „Demo starten“ in einem bereits geöffneten Vorschlag beginnt einen neuen, leeren Ablauf. KI-Assistent, Dateifehler und Revisionszugang wurden weiterhin geprüft.
+
+## Importvorschau und konkrete Fehlermeldungen
+
+Geprüft am 9. Dezember 2026 in der lokalen Demo und getrennten Testinstanz.
+
+- Java-21-Maven-Build und Angular-Produktionsbuild erfolgreich. 7 JUnit-, 5 pytest- und 5 Playwright-Tests bestanden. pytest meldete die bestehende Starlette-/AnyIO-Warnung.
+- Der REST-End-to-End-Test prüfte konkrete Meldungen für ein Tagesduplikat, eine Lücke und eine negative Stückzahl. Anschließend bestanden Import und Replay, Forecast, Rollen, parallele Freigabe und ERP-Quittung.
+- Der Browser zeigte für eine hochgeladene Datei 83 Tage sowie den Zeitraum 2025-09-01 bis 2025-11-23. Das ERP meldete den fehlenden 02.09.2025 und den Hinweis auf einen Eintrag mit null Stück. Die geführte Demo und der Rollenwechsel blieben grün.
+
+## Einkaufswissen mit Quellen
+
+Geprüft am 9. Dezember 2026 in der lokalen Demo und einer isolierten API- und Browser-Testinstanz.
+
+- Java-21-Maven-Build und Angular-Produktionsbuild erfolgreich. 8 JUnit-, 5 pytest- und 6 Playwright-Tests bestanden. pytest meldete die bestehende Starlette-/AnyIO-Warnung. Im ersten Browserlauf fehlte einmal die Importvorschau. Der Test wartet jetzt vor der Dateiauswahl auf das freigegebene Feld. Der vollständige Wiederholungslauf war erfolgreich.
+- Flyway hat V5 auf die lokale Datenbank und V1 bis V5 auf ein frisches Testschema angewendet. Der REST-End-to-End-Lauf mit deaktiviertem Modell prüfte die Volltextsuche, die Originalquelle, die Rückmeldung ohne Treffer und weiterhin den Ablauf bis zur ERP-Quittung.
+- Die Disposition erhielt für den vertraulichen Demo-Vermerk keine Treffer und beim direkten Quellenabruf HTTP 404. Der Einkauf konnte den Abschnitt abrufen. Der Chromium-Test prüfte die Originalquelle und den Rollenwechsel.
+- Mit aktivem lokalem `qwen2.5:3b` wählte das Modell zur Frage nach verspäteter Lieferung `EINKAUF-01`, Version 1, Abschnitt 1. Das ERP antwortete im Modus `model` mit dem gespeicherten Originaltext. Ein gezielter JUnit-Test prüfte ungültige Werkzeugaufrufe und Quellennummern.
+
+## Getrennte Arbeitsbereiche und Vorgangsansichten
+
+Geprüft am 9. Dezember 2026 in der lokalen Demo und einer isolierten Browser-Testinstanz.
+
+- Angular-Produktionsbuild erfolgreich. 8 JUnit-, 5 pytest- und 7 Chromium-Tests bestanden. pytest meldete die bestehende Starlette-/AnyIO-Warnung. Ein erster Browserlauf erreichte noch das vorherige Bundle. Nach Aktualisierung lieferte die Demo auf Port 4200 das neue Bundle aus und der abschließende Browserlauf bestand vollständig.
+- Chromium prüfte getrennte Ansichten, markierte Navigation, Tastaturfokus auf der neuen Seitenüberschrift, Browser-Zurück und -Vorwärts sowie die erhaltene Dateivorschau beim Zurückkehren. Ein direkter Importlink führte die Einkaufsrolle zur Vorgangsliste.
+- Die geführte Demo wechselte beim Berechnen vom Import in die Bestellübersicht. Auf 375 Pixel Breite blieben Rollenwechsel, Freigabe und automatische ERP-Quittung erreichbar. Die Audit-Ansicht wurde nach Neuladen und erneuter Anmeldung über denselben Link wieder geöffnet.
+
+## Aufgaben im Einkauf
+
+Geprüft am 9. Dezember 2026 in der lokalen Demo und einer isolierten Browser-Testinstanz.
+
+- Angular-Produktionsbuild erfolgreich. 8 JUnit-, 5 pytest- und 8 Chromium-Tests bestanden. pytest meldete die bestehende Starlette-/AnyIO-Warnung. Die lokale Demo lieferte das neue Bundle aus.
+- Ein Chromium-Test auf 375 Pixel Breite prüfte die Aufgabenfilter mit kontrollierten API-Daten, Bedienung per Tastatur, Suche, Leerzustände und das Aktualisieren der Anzahl nach einer Statusänderung.
+- Der End-to-End-Test mit gespeichertem Vorschlag zeigte ihn im Freigabefilter. Nach der Ablehnung und Rückkehr zur Liste war er aus dem Freigabefilter verschwunden. Die Revision konnte die Begründung weiterhin im Audit lesen.
+
+## Entscheidungsgrundlage mit Richtlinienauszug
+
+Geprüft am 9. Dezember 2026 in der lokalen Demo und einer isolierten Chromium-Testinstanz.
+
+- Angular-Produktionsbuild erfolgreich. 8 JUnit-, 5 pytest- und 8 Chromium-Tests bestanden. pytest meldete die bestehende Starlette-/AnyIO-Warnung. Eine erste Browserprüfung behandelte zwei HTML-Elemente als zusammenhängenden Text. Die Prüfung verwendet nun den sichtbaren Text. Der vollständige Wiederholungslauf bestand.
+- Der Browser zeigte im Pumpenbeispiel 168 Stück, Rhein Pumpentechnik als vorgesehenen Lieferanten und Elbe Pumpenservice mit 2.024,40 EUR netto als günstigstes rechtzeitiges Demo-Angebot. Auf dem mobilen Freigabebildschirm zeigte die Demo ohne erfasste Angebote eine entsprechende Meldung. Die Freigabe und automatische ERP-Quittung bestanden weiterhin.
+- Der Browser öffnete aus der Erklärung den gespeicherten Abschnitt `EINKAUF-01/1/1`. Ein gezielter Aufruf über die lokale Demo bestätigte mit demselben Pumpenartikel den Modus `model`, das Modell `qwen2.5:3b` und das lesende Werkzeug `get_proposal_facts`. Der Originalauszug war über die autorisierte ERP-Schnittstelle abrufbar.
+
+## Freigabe bestätigen und ERP-Quittung finden
+
+Geprüft am 9. Dezember 2026 in der lokalen Demo und einer isolierten Chromium-Testinstanz.
+
+- Angular-Produktionsbuild erfolgreich. 8 JUnit-, 5 pytest- und 9 Chromium-Tests bestanden. pytest meldete die bestehende Starlette-/AnyIO-Warnung. Die lokale Demo lieferte das neue Bundle aus.
+- Der End-to-End-Test prüfte den Freigabedialog auf 375 Pixel Breite. Der Tastaturfokus lag auf **Abbrechen**. Nach Escape kehrte er zum Auslöser zurück, ohne dass ein Freigabeaufruf gesendet wurde. Die Bestätigung löste genau einen Aufruf aus.
+- Die Oberfläche zeigte zunächst die ausstehende Quittung und nach dem automatischen Statuswechsel die echte ERP-Referenz der Testbestellung. Chromium prüfte den Inhalt der Zwischenablage und den direkten Link zum Audit.
+- Ein zusätzlicher Browser-Test mit kontrollierten API-Antworten prüfte den fehlgeschlagenen Zustand. Der Wiederholungsbutton adressierte denselben Vorgang und zeigte danach erneut den ausstehenden Quittungsstatus.
+
+## Wareneingang und Bestandsbuchung
+
+Geprüft am 9. Dezember 2026 mit der lokalen Demo und getrennten PostgreSQL-Schemata für REST- und Browser-Tests.
+
+- Java-21-Maven-Build und Angular-Produktionsbuild erfolgreich. 8 JUnit-, 5 pytest- und 10 Chromium-Tests bestanden. pytest meldete die bestehende Starlette-/AnyIO-Warnung. Der erste Browserlauf teilte Daten mit dem REST-Beschaffungstest. Dieser hatte das Pumpenbeispiel bereits vollständig geliefert. Der Gesamtlauf im separaten, frisch migrierten Browser-Schema bestand vollständig.
+- Die REST-Suite prüfte Rollen, Buchung vor ERP-Zustellung, ungültige und zu hohe Stückzahlen, wiederholte Buchungs-IDs sowie zwei konkurrierende Restmengenbuchungen. Nach den Buchungen von 30, 137 und 1 Stück stieg der Bestand im Pumpenbeispiel von 140 auf 308. Der Rest war null und das Audit enthielt genau drei Wareneingänge.
+- Chromium unterbrach die Antwort auf eine gespeicherte Teilbuchung, lud die Seite neu und wiederholte dieselbe Buchungs-ID. Eine zweite Lagerbewegung entstand erst bei der separat gebuchten Restlieferung. Nach vollständigem Eingang gab es genau zwei Audit-Einträge.
+- Flyway migrierte frische Testschemata von V1 bis V6 und die vorhandene Demo von V5 auf V6. Die bestehende Demo-Bestellung über 303 Stück erhielt eine offene Wareneingangsposition von 303 Stück und zeigte weiterhin 45 Stück aktuellen Lagerbestand.
+
+## Offene Wareneingänge, Vorgangssuche und Fragen zum Vorgang
+
+Geprüft am 9. Dezember 2026 in getrennten PostgreSQL-Schemata für REST und Chromium sowie lesend in der lokalen Demo.
+
+- Java-21-Maven-Build und Angular-Produktionsbuild erfolgreich. 10 JUnit-, 5 pytest- und 10 Chromium-Tests bestanden. pytest meldete die bestehende Starlette-/AnyIO-Warnung. Die REST-Beschaffungsprüfung für Wareneingänge und konkurrierende Buchungen bestand ebenfalls.
+- Die REST-Suite erstellte 26 neuere Vorgänge und fand den älteren offenen Wareneingang weiterhin in der neuen Arbeitsliste. Sie prüfte die zweite Ergebnisseite sowie die Suche nach Lieferant und ERP-Referenz.
+- Chromium suchte nach einer ERP-Referenz, speicherte den Filter, sprang aus der Arbeitsliste zum Wareneingang und lud den gespeicherten Filter nach erneuter Anmeldung. Der vollständig gebuchte Vorgang erschien darin nicht mehr.
+- REST und Chromium prüften den ermittelten Restbestand im Assistenten. Der REST-Test prüfte außerdem den Rollenfilter für den vertraulichen Demo-Vermerk. Im lokalen Modellbetrieb wählte das Modell `get_receiving_summary`. Die Antwort entsprach der direkt gelesenen offenen Menge derselben Bestellung.
+
+## Lagerarbeitsplatz mit Artikelbestand und eigener Rolle
+
+Geprüft am 9. Dezember 2026 in getrennten PostgreSQL-Schemata für REST und Chromium sowie lesend in der lokalen Demo.
+
+- Java-21-Maven-Build und Angular-Produktionsbuild erfolgreich. 10 JUnit-, 5 pytest- und 10 Chromium-Tests bestanden. pytest meldete die bestehende Starlette-/AnyIO-Warnung. Die Compose-Konfiguration bestand die Prüfung mit der Beispielumgebung.
+- REST prüfte die Artikelsuche nach Namen, den Filter für offene Zugänge, den Abruf unbekannter Artikel und die Rechte von Lager, Einkauf, Disposition und Revision. Nach einer Teilbuchung von 30 Stück zeigte der Pumpenartikel 170 Stück physisch, 25 Stück reserviert und 318 Stück offene Zugänge über alle Bestellungen. Auf die geprüfte einzelne Bestellung entfielen davon noch 138 Stück.
+- Der End-to-End-Test bei 375 Pixel Breite prüfte Artikelsuche, Lagerrolle und Sprung zur offenen Lieferung. Nach Wiederholung einer bereits gespeicherten Teilbuchung stand genau ein Zugang im Bestandsverlauf. Nach der Restbuchung verschwand die abgeschlossene Lieferung aus der Liste offener Zugänge. Die Bestandsbewegungen blieben mit Bestelllinks sichtbar.
+- Die lokale Demo lieferte das aktualisierte Frontend aus. Das Konto `warehouse` konnte Bestände lesen und war zum Buchen berechtigt. Die bereits vorhandenen Demo-Bestände und Buchungen waren weiterhin abrufbar.
+
+## Neue ERP-Oberfläche und Mobilnavigation
+
+Geprüft am 9. Dezember 2026 mit der lokalen Demo und einem frischen Chromium-Testschema.
+
+- Angular-Produktionsbuild erfolgreich. 10 Chromium-, 10 JUnit- und 5 pytest-Tests bestanden. pytest meldete die bestehende Starlette-/AnyIO-Warnung. Der Browser prüfte die Rollenauswahl in der Anmeldung, den Tastaturfokus und den bestehenden Ablauf bis zum Wareneingang.
+- Sichtprüfung von Anmeldung, Vorgangsliste und Lageransicht mit vorhandenen Demodaten. Bei 320 Pixeln ragte zunächst das lange Navigationslabel über den Rand. Kompakte Menütexte und eine getrennte Aktionszeile beheben das. Die Wiederholungsprüfung bestätigte 320, 375, 768 und 1440 Pixel ohne horizontalen Seitenüberlauf.
+- Die lokale Demo auf Port 4200 lieferte das finale Frontend mit der neuen Navigation und den überarbeiteten Vorgangszeilen aus.
+
+## KI-gestützter Lieferverzug-Check
+
+Geprüft am 10. Dezember 2026 mit getrennten lokalen REST-, Browser- und Modelltests.
+
+- Java-21-Maven-Build und Angular-Produktionsbuild erfolgreich. 13 JUnit-, 5 pytest- und 10 Chromium-Tests bestanden. pytest meldete die bestehende Starlette-/AnyIO-Warnung. Ein erster Browserlauf deckte eine um einen Tag verschobene Anzeige von Kalenderdaten auf. Die UI formatiert solche Werte jetzt ohne UTC-Umrechnung. Ein weiterer Lauf wurde durch fehlenden Speicherplatz unterbrochen. Der vollständige Abschlusslauf ohne Trace-Dateien war erfolgreich.
+- Die REST-Suite prüfte die unveränderte Bestellung und den unveränderten Audit-Verlauf nach der Simulation. Im Pumpenbeispiel verschoben drei Tage die geplante Lieferung vom 30. November auf den 3. Dezember. Bis zum 30. November fehlten dadurch 168 Stück. Elbe Pumpenservice war die rechtzeitige Alternative. Die Tests verifizierten Berechtigungen, ungültige Tage und den Originalabschnitt der Einkaufsrichtlinie.
+- Das lokal konfigurierte Qwen-Modell wählte `simulate_delivery_delay` mit der bestätigten Tageszahl. Java verweigert Modellparameter mit fremden IDs oder abweichender Tageszahl und verwendet bei ungültiger Modellantwort die ERP-Berechnung.
+
+## Lieferscheinnummer und Gegenbuchung
+
+Geprüft am 10. Dezember 2026 mit getrennten lokalen REST- und Browser-Tests sowie der vorhandenen Demo-Datenbank.
+
+- Java-21-Maven-Build und Angular-Produktionsbuild erfolgreich. 13 JUnit-, 5 pytest- und 10 Chromium-Tests bestanden. Beide REST-Läufe bestanden ebenfalls. pytest meldete die bestehende Starlette-/AnyIO-Warnung.
+- Der REST-Test prüfte Pflichtangabe und Duplikatschutz für neue Lieferscheine, fehlende Berechtigung und Begründung, zu hohe Korrekturen und Wiederholungen mit derselben Korrektur-ID. Zwei gleichzeitige Gegenbuchungen über je 20 Stück konkurrierten um ursprünglich 30 Stück. Genau eine wurde gespeichert. Der Bestand sank nach der Korrektur von 308 auf 288 und die Bestellung hatte wieder 20 Stück offen. Der Artikelverlauf enthielt genau eine negative Bewegung mit Original-ID, Lieferscheinnummer und Grund.
+- Chromium erfasste eine Teil- und Restlieferung mit Lieferscheinnummern. Nach der Korrektur erschienen zwei Stück wieder als offen und der Bestandsverlauf zeigte −2 Stück mit Verweis auf die unveränderte Originalbuchung über +10 Stück.
+- Flyway legte die Tabellen und Historienansicht in frischen Tests von V1 bis V7 an und migrierte die lokale Demo von V6 auf V7. Eine vorhandene Originalbuchung blieb ohne nachträglich erfundene Lieferscheinnummer abrufbar.

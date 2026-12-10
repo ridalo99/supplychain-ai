@@ -1,0 +1,68 @@
+<section class="proposal-questions" aria-labelledby="questions-title">
+  <h3 id="questions-title">Fragen zu diesem Vorgang</h3>
+  <form (ngSubmit)="ask()">
+    <label for="proposal-question">Deine Frage</label>
+    <input id="proposal-question" name="question" maxlength="300" [(ngModel)]="question">
+    <div class="policy-actions">
+      <button type="submit" [disabled]="busy() || !question.trim()">Frage stellen</button>
+      @if (received()) {
+        <button type="button" class="secondary" [disabled]="busy()"
+                (click)="ask('Wie viele Stück sind beim Wareneingang noch offen?')">Was ist noch offen?</button>
+      } @else {
+        <button type="button" class="secondary" [disabled]="busy()"
+                (click)="ask('Warum wurde diese Bestellmenge vorgeschlagen?')">Bestellmenge erklären</button>
+      }
+    </div>
+  </form>
+  @if (scenarioAvailable()) {
+    <form class="scenario-form" aria-labelledby="scenario-title" (ngSubmit)="simulate()">
+      <h3 id="scenario-title">Lieferverzug simulieren</h3>
+      <label for="scenario-days">Verspätung in Kalendertagen</label>
+      <div class="scenario-controls">
+        <input id="scenario-days" name="delayDays" type="number" inputmode="numeric" min="0" max="28" step="1"
+               aria-describedby="scenario-help" [(ngModel)]="delayDays">
+        <button type="submit" [disabled]="busy() || !validDelay()">Szenario berechnen</button>
+      </div>
+      <p class="muted" id="scenario-help">0 bis 28 Tage. Die Simulation nutzt die gespeicherten Planungsdaten dieses Vorschlags.</p>
+    </form>
+  }
+  @if (busy()) { <p class="muted" role="status">Die ERP-Daten werden geprüft.</p> }
+  @if (error()) { <p class="feedback error" role="alert">{{ error() }}</p> }
+  @if (answer(); as result) {
+    <div class="explanation" role="status">
+      <p class="muted">{{ result.mode === 'model' ? 'KI-gestützte Werkzeugauswahl' : 'Antwort aus ERP-Daten' }}</p>
+      <p>{{ result.message }}</p>
+      @if (result.scenario; as scenario) {
+        <dl class="facts scenario-facts">
+          <div><dt>Planungshorizont bis</dt><dd>{{ scenario.horizonEnd | date:'dd.MM.yyyy' }}</dd></div>
+          <div><dt>Liefertermin laut Planung</dt><dd>{{ scenario.plannedArrival | date:'dd.MM.yyyy' }}</dd></div>
+          <div><dt>Liefertermin im Szenario</dt><dd>{{ scenario.simulatedArrival | date:'dd.MM.yyyy' }}</dd></div>
+          <div><dt>Fehlmenge bis zum Horizont</dt><dd><strong>{{ scenario.plannedShortage }} → {{ scenario.simulatedShortage }} Stück</strong></dd></div>
+        </dl>
+        @if (scenario.alternative; as offer) {
+          <p>Günstigstes rechtzeitiges Demo-Vergleichsangebot: <strong>{{ offer.supplier }}</strong>.
+            {{ offer.orderQuantity }} Stück bis {{ offer.expectedOn | date:'dd.MM.yyyy' }}
+            für {{ offer.netTotal | currency:offer.currency:'symbol':'1.2-2' }} netto.</p>
+        } @else if (scenario.simulatedShortage > 0) {
+          <p class="muted">Für dieses Szenario ist kein rechtzeitiges Vergleichsangebot hinterlegt.</p>
+        }
+      }
+      @if (result.source; as source) {
+        @if (result.scenario) {
+          <details class="file-options">
+            <summary>{{ source.title }} · {{ source.document }} · Version {{ source.version }} · Abschnitt {{ source.section }}</summary>
+            <p>{{ source.body }}</p>
+          </details>
+        } @else {
+          <p>{{ source.title }} · {{ source.document }} · Version {{ source.version }} · Abschnitt {{ source.section }}</p>
+        }
+      }
+      @if (result.destination === 'receiving') {
+        <a [href]="receiptHref()" (click)="openSection.emit({ event: $event, target: 'receiving' })">Zum Wareneingang</a>
+      }
+      @if (result.destination === 'forecast') {
+        <a [href]="forecastHref()" (click)="openSection.emit({ event: $event, target: 'forecast' })">Zur Prognose</a>
+      }
+    </div>
+  }
+</section>

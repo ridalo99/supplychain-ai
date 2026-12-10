@@ -26,4 +26,23 @@
 **SupplyChain AI | Eigenprojekt**  
 Entwickelte einen durchgängigen Beschaffungsworkflow mit Java 21, Spring Boot, Angular, FastAPI und PostgreSQL. Implementierte zeitbasierte Bedarfsprognose, rollenbasierte Freigaben und wiederholbare ERP-Übertragung per Transactional Outbox. Prüfte Geschäftsregeln und Integration auf Unit-, API- und Browserebene mit JUnit, pytest und Playwright.
 
-Für eine Cloud-Bewerbung den lokalen Betrieb und die CI-Konfiguration belegen. Cloud-Deployment, OIDC und RAG erst nach Umsetzung als vorhandene Funktionen nennen.
+Für eine Cloud-Bewerbung den lokalen Betrieb und die CI-Konfiguration belegen. Die aktuelle Wissensbasis nutzt Volltextsuche, rollenbasierte Quellen und einen lokalen Assistenten. Cloud-Deployment, OIDC und der Ausbau um Vektorsuche bleiben geplant.
+
+## KI-Ausbau für das Portfolio 2027
+
+| Priorität | Geplanter Ausbau | Prüfnachweis |
+|---|---|---|
+| 1 | Automatische Evaluation von Quellen und Tool-Aufrufen | Versionierte Fragen mit Sollquelle, fehlender Antwort und Rollenfällen. Die CI erkennt Änderungen an Quellenauswahl und Berechtigungen. |
+| 2 | Erklärbare Anomalieerkennung im Einkauf | Markierte Testfälle für ungewöhnliche Preise oder Mengen. Precision und Recall im Vergleich zu einer einfachen Regel dokumentieren. Jeder Hinweis zeigt den auslösenden Wert und seine Vergleichsbasis. |
+| 3 | Angebots-PDFs als prüfbare Entwürfe | Artikel, Preis, Währung und Lieferzeit mit Seite und Originalstelle extrahieren. Mitarbeitende prüfen die Felder vor der Übernahme. Feldgenauigkeit auf markierten synthetischen Angeboten messen. |
+| 4 | Was-wäre-wenn-Vergleich für Engpässe | Der Lieferverzug-Check vergleicht Termin, Fehlmenge und rechtzeitiges Vergleichsangebot. Weitere Szenarien können auf der fachlichen Berechnung aufbauen. |
+
+Für den ersten Schritt dienen die getrennte Bewertung von Trefferrelevanz und Belegtreue sowie die Dokumentation der Modellgrenzen als Orientierung. [MLflow zur RAG-Evaluation](https://mlflow.org/rag-evaluation) · [NIST AI RMF für generative KI](https://www.nist.gov/publications/artificial-intelligence-risk-management-framework-generative-artificial-intelligence)
+
+## Portfolio-Etappen
+
+1. Umgesetzt. Lieferscheinnummer und Korrekturbuchung als nachvollziehbare Gegenbewegung mit Begründung.
+2. PostgreSQL-Integrationstests für Rollback und konkurrierende Buchungen sowie abrufbare GitHub-Actions-Testberichte.
+3. Engpassübersicht über die Artikel mit Datum, Fehlmenge und Verweis auf die Bestandsposition.
+4. Echter ERP-Adapter mit externer Belegnummer und geprüftem Wiederanlauf nach Timeout.
+5. Vergleich der Assistentenantworten und Quellen mit einem versionierten Satz von Referenzfragen.

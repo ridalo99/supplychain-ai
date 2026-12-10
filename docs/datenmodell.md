@@ -32,6 +32,12 @@ stateDiagram-v2
 
 Der Ausbau ergänzt **REJECTED** und **SUPERSEDED** als fachliche Endzustände vor der Übertragung. Ein unklarer externer Status erhält eine Reconciliation-Aktion mit Abfrage der Partner-ID. Ein Wareneingang folgt dem separaten Lebenszyklus der Einkaufsbestellung.
 
+Im implementierten Wareneingang referenziert `inbound_order.source_proposal` die übertragene Bestellung. `goods_receipt` protokolliert je Bestellung und Buchungs-ID Stückzahl, Benutzer und Zeit. Die Transaktion erhöht den Artikelbestand `product.on_hand` und `inbound_order.received_quantity` gemeinsam und schreibt einen Audit-Eintrag. Der Status `SENT` beschreibt weiterhin die ERP-Zustellung. Der Wareneingang ergibt sich aus dem Verhältnis zwischen gebuchter und bestellter Menge.
+
+Der Lagerarbeitsbereich liest den physischen Bestand aus `product`, Reservierungen aus `procurement_policy` und offene Zugänge aus `inbound_order`. Die Bestandsansicht liest diese Daten und den Buchungsverlauf in einem konsistenten PostgreSQL-Snapshot. Sie zeichnet die Wareneingänge über `goods_receipt` und die zugehörigen Bestellungen nach. Das Lagerkonto hat Buchungsrecht, die Freigabe gehört zur Einkaufsrolle.
+
+Migration V7 ergänzt die Lieferscheinnummer am Wareneingang und die separate Tabelle `goods_receipt_reversal`. Ein zusammengesetzter Fremdschlüssel bindet die Gegenbuchung an einen Originaleingang derselben Bestellung. Die Ansicht `goods_receipt_movement` zeigt positive Eingänge und negative Korrekturen gemeinsam. Die Transaktion sperrt den Vorgang, prüft die noch korrigierbare Menge und aktualisiert Lagerbestand, erhaltene Bestellmenge, Gegenbuchung und Audit gemeinsam.
+
 ## Rollen im Zielbild
 
 | Rolle | Geschäftsrechte |

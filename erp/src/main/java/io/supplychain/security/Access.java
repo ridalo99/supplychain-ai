@@ -17,12 +17,17 @@ class Access {
     @Bean
     InMemoryUserDetailsManager demoUsers(@Value("${PLANNER_PASSWORD}") String planner,
                                          @Value("${APPROVER_PASSWORD}") String approver,
+                                         @Value("${WAREHOUSE_PASSWORD:}") String warehouse,
                                          @Value("${AUDITOR_PASSWORD}") String auditor) {
         var encoder = new BCryptPasswordEncoder();
-        return new InMemoryUserDetailsManager(
+        var users = new InMemoryUserDetailsManager(
             User.withUsername("planner").password("{bcrypt}" + encoder.encode(planner)).roles("PLANNER").build(),
             User.withUsername("approver").password("{bcrypt}" + encoder.encode(approver)).roles("APPROVER").build(),
             User.withUsername("auditor").password("{bcrypt}" + encoder.encode(auditor)).roles("AUDITOR").build());
+        if (!warehouse.isBlank()) {
+            users.createUser(User.withUsername("warehouse").password("{bcrypt}" + encoder.encode(warehouse)).roles("WAREHOUSE").build());
+        }
+        return users;
     }
 
     @Bean
@@ -33,9 +38,12 @@ class Access {
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(rules -> rules
                 .requestMatchers(HttpMethod.POST, "/api/proposals/*/approval", "/api/proposals/*/retry", "/api/proposals/*/rejection").hasRole("APPROVER")
-                .requestMatchers(HttpMethod.POST, "/api/proposals/*/explanation").hasAnyRole("PLANNER", "APPROVER")
+                .requestMatchers(HttpMethod.POST, "/api/proposals/*/explanation", "/api/proposals/*/assistant").hasAnyRole("PLANNER", "APPROVER")
+                .requestMatchers(HttpMethod.POST, "/api/policies/questions").hasAnyRole("PLANNER", "APPROVER", "WAREHOUSE", "AUDITOR")
+                .requestMatchers(HttpMethod.PUT, "/api/proposals/*/receipts/*",
+                    "/api/proposals/*/receipts/*/corrections/*").hasRole("WAREHOUSE")
                 .requestMatchers(HttpMethod.PUT, "/api/imports/*", "/api/proposals/*").hasRole("PLANNER")
-                .requestMatchers(HttpMethod.GET, "/api/**", "/v3/api-docs").hasAnyRole("PLANNER", "APPROVER", "AUDITOR")
+                .requestMatchers(HttpMethod.GET, "/api/**", "/v3/api-docs").hasAnyRole("PLANNER", "APPROVER", "WAREHOUSE", "AUDITOR")
                 .anyRequest().denyAll())
             .httpBasic(Customizer.withDefaults()).build();
     }

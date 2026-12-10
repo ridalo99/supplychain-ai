@@ -15,6 +15,7 @@ BASE = os.environ.get("ERP_URL", "http://127.0.0.1:8080")
 PASSWORDS = {
     "planner": os.environ.get("PLANNER_PASSWORD", "local-planner-demo"),
     "approver": os.environ.get("APPROVER_PASSWORD", "local-approver-demo"),
+    "warehouse": os.environ.get("WAREHOUSE_PASSWORD", "local-warehouse-demo"),
     "auditor": os.environ.get("AUDITOR_PASSWORD", "local-auditor-demo"),
 }
 
@@ -69,7 +70,16 @@ def main():
     request("PUT", imported, 401, role=None, body=data)
     invalid = history("BRG-6205")
     invalid["days"][1]["date"] = invalid["days"][0]["date"]
-    request("PUT", imported, 400, body=invalid)
+    duplicate = request("PUT", imported, 400, body=invalid)
+    assert "01.09.2025 kommt doppelt vor" in duplicate["detail"]
+    invalid = history("BRG-6205")
+    del invalid["days"][1]
+    gap = request("PUT", imported, 400, body=invalid)
+    assert "02.09.2025 fehlt" in gap["detail"]
+    invalid = history("BRG-6205")
+    invalid["days"][1]["units"] = -1
+    units = request("PUT", imported, 400, body=invalid)
+    assert "Tageswert 2" in units["detail"] and "Stückzahl" in units["detail"]
     receipt = request("PUT", imported, 200, body=data)
     assert receipt["days"] == 84
     assert receipt == request("PUT", imported, 200, body=data)
@@ -151,6 +161,48 @@ def main():
     assert len(audit) == 1 and audit[0]["action"] == "REJECTED"
     assert audit[0]["actor"] == "approver" and audit[0]["reason"] == "Außerhalb des Einkaufsplans"
     print("PASS reviewer isolation, rejection reason and blocked subsequent approval")
+
+    search = "/api/policies/questions"
+    request("POST", search, 401, role=None, body={"question": "Lieferhorizont"})
+    answer = request("POST", search, 200, body={"question": "Verspätete Lieferung nach Lieferhorizont"})
+    source = answer["selected"]
+    assert answer["mode"] in ("search", "model") and source["document"] == "EINKAUF-01"
+    assert source["version"] == 1 and source["section"] == 1
+    assert request("GET", "/api/policies/EINKAUF-01/1/1", 200, role="auditor") == source
+    for role in ("planner", "warehouse", "auditor"):
+        assert request("POST", search, 200, role=role, body={"question": "Sonderkondition"})["mode"] == "none"
+        request("GET", "/api/policies/KONDITIONEN-01/1/1", 404, role=role)
+    internal = request("POST", search, 200, role="approver", body={"question": "Sonderkondition"})
+    assert internal["selected"]["document"] == "KONDITIONEN-01"
+    assert request("GET", "/api/policies/KONDITIONEN-01/1/1", 200, role="approver") == internal["selected"]
+    print("PASS policy citations, no-match response and purchasing-only access")
+
+    def create_newer(_):
+        ident = uuid4()
+        request("PUT", f"/api/imports/{ident}", 200, body=history("FLT-084"))
+        request("PUT", f"/api/proposals/{ident}", 200)
+
+    with ThreadPoolExecutor(max_workers=4) as executor:
+        list(executor.map(create_newer, range(26)))
+    assert str(proposal_id) not in [item["id"] for item in request("GET", "/api/proposals", 200)]
+    page_one = request("GET", "/api/proposals/worklist", 200)
+    page_two = request("GET", "/api/proposals/worklist?page=2", 200)
+    assert len(page_one["items"]) == 25 and page_one["pages"] > 1 and page_two["page"] == 2
+    worklist = request("GET", f"/api/proposals/worklist?queue=RECEIVING&q=ERP-{proposal_id}", 200)
+    assert worklist["total"] == 1 and worklist["items"][0]["remaining"] == first["quantity"], worklist
+    by_supplier = request("GET", "/api/proposals/worklist?status=SENT&q=nord%20industriebedarf", 200)
+    assert str(proposal_id) in [item["id"] for item in by_supplier["items"]]
+    request("GET", "/api/proposals/worklist?page=0", 400)
+    print("PASS worklist search, pagination and open receipt older than latest 25 proposals")
+
+    request("POST", proposal + "/assistant", 403, role="auditor", body={"question": "Was ist noch offen?"})
+    reply = request("POST", proposal + "/assistant", 200, body={"question": "Wie viel ist beim Wareneingang noch offen?"})
+    assert reply["tool"] == "get_receiving_summary" and f"Offen: {first['quantity']} Stück." in reply["message"], reply
+    for role, expected in (("planner", None), ("approver", "KONDITIONEN-01")):
+        reply = request("POST", proposal + "/assistant", 200, role=role, body={"question": "Sonderkondition"})
+        source = reply["source"]
+        assert (source["document"] if source else None) == expected, reply
+    print("PASS contextual assistant, receipt facts and role-filtered original source")
 
 
 if __name__ == "__main__":

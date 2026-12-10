@@ -3,6 +3,7 @@ export interface Session {
   canPlan: boolean;
   canApprove: boolean;
   canAudit?: boolean;
+  canReceive?: boolean;
 }
 
 export interface Day { date: string; units: number }
@@ -18,6 +19,21 @@ export interface Summary {
   sku: string;
   status: Status;
   quantity: number;
+}
+
+export type Queue = 'all' | 'approval' | 'delivery' | 'receiving';
+
+export interface WorklistResult {
+  items: (Summary & {
+    supplier: string;
+    externalReference: string | null;
+    remaining: number | null;
+    expectedOn: string | null;
+  })[];
+  counts: Record<Queue, number>;
+  total: number;
+  page: number;
+  pages: number;
 }
 
 export interface InventoryPosition {
@@ -74,11 +90,98 @@ export interface Explanation {
   };
 }
 
+export interface PolicySource {
+  document: string;
+  version: number;
+  section: number;
+  title: string;
+  heading: string;
+  body: string;
+}
+
+export interface PolicyAnswer {
+  mode: 'model' | 'search' | 'none';
+  selected: PolicySource | null;
+  sources: PolicySource[];
+}
+
+export interface AssistantAnswer {
+  tool: 'get_receiving_summary' | 'get_proposal_facts' | 'search_policies' | 'simulate_delivery_delay';
+  mode: 'model' | 'facts';
+  message: string;
+  destination: 'receiving' | 'forecast' | null;
+  source: PolicySource | null;
+  scenario: {
+    cutoff: string;
+    horizonEnd: string;
+    plannedArrival: string;
+    simulatedArrival: string;
+    delayDays: number;
+    plannedShortage: number;
+    simulatedShortage: number;
+    alternative: { supplier: string; expectedOn: string; orderQuantity: number; netTotal: number; currency: string } | null;
+  } | null;
+}
+
 export interface AuditEntry {
   action: string;
   actor: string;
   occurred_at: string;
   reason?: string | null;
+}
+
+export interface ReceiptSummary {
+  ordered: number;
+  received: number;
+  remaining: number;
+  onHand: number;
+}
+
+export interface ReceiptBooking {
+  id: string;
+  deliveryNote: string | null;
+  quantity: number;
+  correctable: number;
+  actor: string;
+  bookedAt: string;
+}
+
+export interface InventoryArticle {
+  sku: string;
+  name: string;
+  onHand: number;
+  reserved: number;
+  open: number;
+}
+
+export interface InventoryCatalog {
+  items: InventoryArticle[];
+  total: number;
+  page: number;
+  pages: number;
+}
+
+export interface InventoryDetail {
+  article: InventoryArticle;
+  inbound: {
+    reference: string;
+    proposalId: string | null;
+    status: Status | null;
+    expectedOn: string;
+    ordered: number;
+    received: number;
+    remaining: number;
+    externalReference: string | null;
+  }[];
+  movements: { id: string; proposalId: string; quantity: number; actor: string; bookedAt: string;
+    deliveryNote: string | null; receiptId: string | null; reason: string | null }[];
+  movementTotal: number;
+}
+
+export class ReceiptRequestError extends Error {
+  constructor(readonly status: number, message: string) {
+    super(message);
+  }
 }
 
 export class Api {
@@ -99,8 +202,10 @@ export class Api {
     this.authorization = '';
   }
 
-  recent() {
-    return this.request<Summary[]>('/proposals');
+  worklist(queue: Queue, search: string, status: Status | '', page: number) {
+    const params = new URLSearchParams({ queue: queue.toUpperCase(), q: search.trim(), page: String(page) });
+    if (status) params.set('status', status);
+    return this.request<WorklistResult>('/proposals/worklist?' + params);
   }
 
   read(id: string) {
@@ -124,6 +229,15 @@ export class Api {
     return this.request<Proposal>('/proposals/' + id, 'PUT');
   }
 
+  askPolicy(question: string) {
+    return this.request<PolicyAnswer>('/policies/questions', 'POST', { question }, 24000);
+  }
+
+  policySource(source: Pick<PolicySource, 'document' | 'version' | 'section'>) {
+    return this.request<PolicySource>('/policies/' + encodeURIComponent(source.document)
+      + '/' + source.version + '/' + source.section);
+  }
+
   retry(id: string) {
     return this.request<Proposal>('/proposals/' + id + '/retry', 'POST');
   }
@@ -136,11 +250,42 @@ export class Api {
     return this.request<Explanation>('/proposals/' + id + '/explanation', 'POST', undefined, 46000);
   }
 
+  askAboutProposal(id: string, question: string, delayDays?: number) {
+    return this.request<AssistantAnswer>('/proposals/' + encodeURIComponent(id) + '/assistant', 'POST', { question, delayDays }, 24000);
+  }
+
   approve(id: string) {
     return this.request<Proposal>('/proposals/' + id + '/approval', 'POST');
   }
 
-  private async request<T>(path: string, method = 'GET', body?: Batch | { reason: string }, timeout = 12000): Promise<T> {
+  receipts(id: string) {
+    return this.request<ReceiptSummary>('/proposals/' + encodeURIComponent(id) + '/receipts');
+  }
+
+  inventory(search: string, openOnly: boolean, page: number) {
+    return this.request<InventoryCatalog>('/inventory?' + new URLSearchParams({ q: search.trim(), openOnly: String(openOnly), page: String(page) }));
+  }
+
+  inventoryArticle(sku: string) {
+    return this.request<InventoryDetail>('/inventory/' + encodeURIComponent(sku));
+  }
+
+  receiptBookings(id: string) {
+    return this.request<ReceiptBooking[]>('/proposals/' + encodeURIComponent(id) + '/receipts/bookings');
+  }
+
+  bookReceipt(id: string, receiptId: string, quantity: number, deliveryNote?: string) {
+    return this.request<ReceiptSummary>('/proposals/' + encodeURIComponent(id) + '/receipts/' + encodeURIComponent(receiptId),
+      'PUT', { quantity, deliveryNote });
+  }
+
+  correctReceipt(id: string, receiptId: string, correctionId: string, quantity: number, reason: string) {
+    return this.request<ReceiptSummary>('/proposals/' + encodeURIComponent(id) + '/receipts/' + encodeURIComponent(receiptId)
+      + '/corrections/' + encodeURIComponent(correctionId), 'PUT', { quantity, reason });
+  }
+
+  private async request<T>(path: string, method = 'GET', body?: Batch | { reason: string } | { question: string; delayDays?: number }
+    | { quantity: number; deliveryNote?: string; reason?: string }, timeout = 12000): Promise<T> {
     let response: Response;
     try {
       response = await fetch('/api' + path, {
@@ -154,6 +299,16 @@ export class Api {
     }
     if (!response.ok) {
       const problem = await response.json().catch(() => null);
+      if (path.startsWith('/imports/') && [400, 404, 409].includes(response.status)
+          && typeof problem?.detail === 'string') {
+        throw new Error(problem.detail);
+      }
+      if (path === '/policies/questions' && response.status === 400) {
+        throw new Error('Gib eine Frage mit höchstens 300 Zeichen ein.');
+      }
+      if (path.endsWith('/assistant') && response.status === 400) {
+        throw new Error('Gib eine Frage mit höchstens 300 Zeichen und für die Simulation 0 bis 28 ganze Kalendertage ein.');
+      }
       const messages: Record<number, string> = {
         400: 'Ungültige Absatzdaten. Prüfe SKU, Datum und Stückzahlen.',
         401: 'Benutzername oder Passwort wurde nicht akzeptiert.',
@@ -162,6 +317,12 @@ export class Api {
         409: 'Der Vorgang steht im Konflikt mit bereits gespeicherten Daten.',
         502: 'Der Prognosedienst ist vorübergehend nicht verfügbar.',
       };
+      if (path.includes('/receipts')) {
+        const message = response.status === 400 ? 'Prüfe Stückzahl, Lieferscheinnummer und Begründung.'
+          : ([404, 409].includes(response.status) && typeof problem?.detail === 'string') ? problem.detail
+          : (messages[response.status] || 'Der Wareneingang konnte nicht verarbeitet werden.');
+        throw new ReceiptRequestError(response.status, message);
+      }
       if (response.status === 409 && path.endsWith('/approval')
           && problem?.detail?.startsWith('Inventory position changed')) {
         throw new Error('Bestand oder Wareneingänge haben sich geändert. Bitte die Absatzdaten erneut laden und einen neuen Vorschlag berechnen.');

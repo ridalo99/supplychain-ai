@@ -1,0 +1,92 @@
+<section class="panel receiving" aria-labelledby="receiving-title">
+  <div class="order-head">
+    <h2 id="receiving-title" tabindex="-1">Wareneingang</h2>
+    <button class="secondary" type="button" [disabled]="busy()" (click)="refresh()">Wareneingang aktualisieren</button>
+  </div>
+  @if (error()) { <p class="feedback error" role="alert">{{ error() }}</p> }
+  @if (note()) { <p class="feedback" role="status">{{ note() }}</p> }
+  @if (summary(); as stock) {
+    <dl class="facts receipt-facts">
+      <div><dt>Bestellt</dt><dd>{{ stock.ordered }} Stück</dd></div>
+      <div><dt>Eingegangen</dt><dd>{{ stock.received }} Stück</dd></div>
+      <div><dt>Offen</dt><dd>{{ stock.remaining }} Stück</dd></div>
+      <div><dt>Aktueller Lagerbestand</dt><dd>{{ stock.onHand }} Stück</dd></div>
+    </dl>
+    @if (stock.remaining === 0 && (!canBook() || !pending())) {
+      <p class="muted" role="status">Die Bestellung ist vollständig eingegangen.</p>
+    } @else if (!canBook() && stock.remaining > 0) {
+      <p class="muted">Das Lager erfasst die gelieferte Menge.</p>
+    }
+  } @else if (busy() && !pending()) {
+    <p class="muted" role="status">Wareneingang wird geladen.</p>
+  }
+  @if (canBook() && !selected() && !pending()?.receiptId && ((summary()?.remaining ?? 0) > 0 || pending())) {
+    <form class="receipt-form" (ngSubmit)="submit()" novalidate>
+      <div>
+        <label for="delivery-note">Lieferscheinnummer</label>
+        <input id="delivery-note" name="deliveryNote" maxlength="80"
+               [readOnly]="!!pending() || busy()" [(ngModel)]="deliveryNote">
+      </div>
+      <div>
+        <label for="received-quantity">Gelieferte Stückzahl</label>
+        <input id="received-quantity" name="quantity" type="number" inputmode="numeric" min="1" step="1"
+               [attr.max]="pending() ? null : summary()?.remaining" [readOnly]="!!pending() || busy()" [(ngModel)]="quantity">
+      </div>
+      <div class="receipt-actions">
+        @if (!pending()) {
+          <button type="button" class="secondary" [disabled]="busy()" (click)="fillRemaining()">Restmenge übernehmen</button>
+        }
+        <button type="submit" [disabled]="busy() || (!pending() && !validBooking())">
+          {{ pending() ? 'Buchung erneut senden' : 'Wareneingang buchen' }}
+        </button>
+      </div>
+      @if (quantity !== null && !pending() && !validQuantity()) {
+        <p class="muted">Erlaubt sind ganze Stückzahlen von 1 bis {{ summary()?.remaining }}.</p>
+      }
+    </form>
+  }
+  @if (bookings().length) {
+    <section class="receipt-bookings" aria-labelledby="bookings-title">
+      <h3 id="bookings-title">Gebuchte Lieferungen</h3>
+      <ul class="stock-list">
+        @for (booking of bookings(); track booking.id) {
+          <li class="stock-row">
+            <div>
+              <strong>{{ booking.deliveryNote ? 'Lieferschein ' + booking.deliveryNote : 'Buchung ' + booking.id.slice(0, 8) }}</strong>
+              <small>{{ booking.quantity }} Stück ursprünglich · {{ booking.correctable }} Stück korrigierbar</small>
+            </div>
+            @if (canBook() && booking.correctable > 0 && !pending()) {
+              <button type="button" class="secondary" [disabled]="busy()"
+                      (click)="selectCorrection(booking.id)">Buchung korrigieren</button>
+            }
+          </li>
+        }
+      </ul>
+    </section>
+  }
+  @if (canBook() && (!pending() || pending()?.receiptId) && selected(); as original) {
+    <form class="receipt-form correction-form" aria-labelledby="correction-title" (ngSubmit)="submitCorrection()" novalidate>
+      <h3 id="correction-title">Gegenbuchung</h3>
+      <p class="muted">Bezug: {{ original.deliveryNote || original.id.slice(0, 8) }}. Die Menge wird vom Bestand abgezogen und wieder als offen geführt.</p>
+      <div>
+        <label for="correction-quantity">Zurückzubuchende Stückzahl</label>
+        <input id="correction-quantity" name="correctionQuantity" type="number" inputmode="numeric" min="1" step="1"
+               [attr.max]="pending() ? null : original.correctable"
+               [readOnly]="!!pending() || busy()" [(ngModel)]="correctionQuantity">
+      </div>
+      <div>
+        <label for="correction-reason">Grund der Gegenbuchung</label>
+        <textarea id="correction-reason" name="reason" maxlength="300" rows="3"
+                  [readOnly]="!!pending() || busy()" [(ngModel)]="reason"></textarea>
+      </div>
+      <div class="receipt-actions">
+        @if (!pending()) {
+          <button type="button" class="secondary" [disabled]="busy()" (click)="selectCorrection('')">Abbrechen</button>
+        }
+        <button type="submit" [disabled]="busy() || (!pending() && !validCorrection())">
+          {{ pending()?.receiptId ? 'Gegenbuchung erneut senden' : 'Gegenbuchung speichern' }}
+        </button>
+      </div>
+    </form>
+  }
+</section>
