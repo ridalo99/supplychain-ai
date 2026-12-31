@@ -15,9 +15,22 @@ mvn -o -B -f erp/pom.xml -Ppostgres-it verify
 - Spring Boot startete für die PostgreSQL-Tests mit dem standardmäßig aktiven SandboxGateway.
 - Beim Abbau des PostgreSQL-Testcontainers meldete Hikari geschlossene Verbindungen. Maven verify endete erfolgreich.
 
-## Lauf mit ERPNext
+## Lauf mit ERPNext 15.129.5
 
-Die reale Abnahme ist offen. Der Download des offiziellen ERPNext-Images v16.64.2 war möglich, das Entpacken scheiterte bei erschöpftem Mac-Speicher mit einem Docker-I/O-Fehler. Es wurde kein erfolgreicher API-Lauf gegen ERPNext bestätigt. Die HTTP-Vertragstests simulieren ERPNext-Antworten. Bootstrap und Live-Prüfskript wurden syntaktisch geprüft, ihre Ausführung gegen ERPNext ist offen.
+Der erste Installationsversuch mit ERPNext 16 scheiterte beim Entpacken wegen erschöpftem Mac-Speicher. Nach der freigegebenen Docker-Bereinigung lief die kleinere offizielle Version 15.129.5 erfolgreich mit MariaDB 10.6. Es wurden ausschließlich synthetische Stammdaten angelegt.
+
+- Absatzimport mit 84 Tageswerten und Prognose in einer getrennten SupplyChain-Datenbank erfolgreich.
+- Artikel BRG-6205, Lieferant Nord Industriebedarf, Vorschlagsmenge 303 Stück.
+- Freigabe mit Planungskonto lieferte HTTP 403, mit Einkaufskonto erfolgreich.
+- Vorgang 2171617c-7fdb-4b66-a267-fbeaa9d07bc4 wurde als PUR-ORD-2026-00001 übertragen.
+- Rückgelesener Entwurf hat docstatus=0 und passende Firma, Lieferant, Artikel und Menge.
+- Zwei wiederholte Freigaben lieferten dieselbe ERP-ID. Die Suche im echten ERPNext ergab genau einen Entwurf.
+- Ein direkter Versuch, dieselbe Vorgangs-ID erneut anzulegen, wurde von ERPNext mit HTTP 417 abgelehnt. Danach blieb genau ein passender Entwurf vorhanden.
+- Wiederholter Bootstrap erhält den API-Schlüssel und rotiert das Secret nicht. Die installierte Frappe-Version speichert API-Secrets gehasht, deshalb gibt der Bootstrap ein Secret nur bei der Erstanlage zurück.
+- SupplyChain-Weboberfläche und ERPNext-Anmeldeseite antworteten mit HTTP 200.
+- GitHub Actions für Commit 67d7199 erfolgreich einschließlich Java-Build, Forecast-, API-, Browser-, Einkaufs- und Partner-Recovery-Tests.
+
+[Erfolgreicher GitHub-Actions-Lauf](https://github.com/ridalo99/supplychain-ai/actions/runs/53032011670)
 
 ## Abgrenzung
 

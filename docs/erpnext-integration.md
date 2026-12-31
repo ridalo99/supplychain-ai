@@ -34,10 +34,10 @@ docker compose -p sc-erpnext --env-file integration/erpnext/local/private.env -f
 docker compose -p sc-erpnext --env-file integration/erpnext/local/private.env -f integration/erpnext/compose.yaml logs setup
 ```
 
-3. Nach erfolgreicher Anlage das Bootstrap ausführen. Dessen JSON-Antwort enthält einen API-Token. Nur den Tokenwert in der privaten Datei integration/erpnext/local/api-token speichern und den Zugriff auf den Dateibesitzer beschränken.
+3. Nach erfolgreicher Anlage das Bootstrap ausführen. Bei der Erstanlage enthält dessen JSON-Antwort einen API-Token. Wiederholte Aufrufe erhalten bestehende Schlüssel und geben kein Secret erneut aus. Nur den Tokenwert in der privaten Datei integration/erpnext/local/api-token speichern und den Zugriff auf den Dateibesitzer beschränken.
 
 ```sh
-docker compose -p sc-erpnext --env-file integration/erpnext/local/private.env -f integration/erpnext/compose.yaml exec -T backend bench --site frontend execute sc_bootstrap.run
+docker compose -p sc-erpnext --env-file integration/erpnext/local/private.env -f integration/erpnext/compose.yaml exec -T backend bench --site frontend execute frappe.sc_bootstrap.run
 ```
 
 4. Die ERPNext-Werte aus integration/erpnext/.env.example in eine Kopie deiner vorhandenen privaten SupplyChain-Konfiguration übernehmen. Die Zuordnungen an die tatsächlich gewählten Demo-Artikel und Lieferanten anpassen.
@@ -65,3 +65,10 @@ Ein erfolgreicher Vertragstest bestätigt noch keinen erfolgreichen Lauf mit ein
 - [ERPNext Purchase Order](https://docs.frappe.io/erpnext/purchase-order)
 - [ERPNext Custom Field](https://docs.frappe.io/erpnext/custom-field)
 - [Offizielles Docker-Beispiel](https://github.com/frappe/frappe_docker/blob/main/pwd.yml)
+
+
+## Abgenommene lokale Demo
+
+Die getrennte SupplyChain-Demo verwendet lokal Port 4204, ERPNext Port 18080. Der geprüfte Vorgang ist 2171617c-7fdb-4b66-a267-fbeaa9d07bc4, ERP-Entwurf PUR-ORD-2026-00001. Konkrete Zugangsdaten werden privat auf dem Entwicklungsgerät verwaltet.
+
+Die Details der echten Abnahme stehen im [Testprotokoll](erpnext-testprotokoll.md). Für eine neue Installation gelten die oben beschriebenen Compose-Schritte.

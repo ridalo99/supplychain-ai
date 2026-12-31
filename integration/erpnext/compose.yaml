@@ -44,7 +44,7 @@ services:
     volumes:
       - sites:/home/frappe/frappe-bench/sites
       - logs:/home/frappe/frappe-bench/logs
-      - ./bootstrap.py:/home/frappe/frappe-bench/sc_bootstrap.py:ro
+      - ./bootstrap.py:/home/frappe/frappe-bench/apps/frappe/frappe/sc_bootstrap.py:ro
   websocket:
     image: frappe/erpnext:v15.129.5
     command: ["node", "/home/frappe/frappe-bench/apps/frappe/socketio.js"]
