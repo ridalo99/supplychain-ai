@@ -15,6 +15,8 @@ jobs:
           node-version: '24'
           cache: npm
           cache-dependency-path: web/package-lock.json
+      - name: Configure temporary warehouse test account
+        run: echo "WAREHOUSE_PASSWORD=$(openssl rand -hex 24)" >> "$GITHUB_ENV"
       - name: Build and start the demo stack
         run: docker compose -p supplychain-ai --env-file .env.example up --build -d
       - name: Forecast tests

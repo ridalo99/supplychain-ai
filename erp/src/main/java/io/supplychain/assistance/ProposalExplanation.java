@@ -98,7 +98,7 @@ public class ProposalExplanation {
         return true;
     }
 
-    private Result factsOnly(Facts facts) {
+    public Result factsOnly(Facts facts) {
         return new Result("facts", null, null, render(facts, "quantity"), facts);
     }
 

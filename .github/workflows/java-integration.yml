@@ -1,0 +1,16 @@
+name: Java database integration
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: erp/pom.xml
+      - run: mvn -B -f erp/pom.xml -Ppostgres-it verify

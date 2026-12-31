@@ -141,3 +141,11 @@ Der industrielle Freigabeablauf kann Bestellentwürfe an ERPNext übergeben. Die
 - [Einrichtung, REST-Vertrag und Architektur](docs/erpnext-integration.md)
 - [Eigene Lernaufgabe](docs/erpnext-lernaufgabe.md)
 - [Tatsächlich ausgeführte Tests und offene Abnahmen](docs/erpnext-testprotokoll.md)
+
+
+## Gastronomie-Zutatenplanung
+
+Der Absatzimport unterstützt Café und Pizzeria. Pizza-Verkäufe werden über hinterlegte Rezepturen in Bedarf für Mehl, Mozzarella, Tomatensauce und Beläge umgerechnet. Der Einkauf erhält einen gespeicherten Zutatenvorschlag.
+
+- [Pizzeria-CSV ausprobieren](demo/pizzeria-verkaeufe.csv)
+- [Berechnung, Rezepte und eigene Übung](docs/gastronomie-zutaten.md)
