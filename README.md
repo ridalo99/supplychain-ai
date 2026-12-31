@@ -113,3 +113,11 @@ Die ERP-Transaktion speichert die Freigabe, ihren Audit-Eintrag und den Versanda
 Der Forecast nutzt die vorletzten sieben Tage zur Modellauswahl und prüft das gewählte Modell in der letzten Woche gegen die Baseline. Die zukünftige Prognose verwendet anschließend die gesamte bekannte Reihe. Die ERP-Fachregel verwendet Lieferhorizont und Bestand und speichert ihre Eingaben am Vorschlag, damit die Berechnung später nachvollziehbar bleibt.
 
 Die synthetische Demo rechnet ab dem letzten Importtag mit einem festen Bestandssnapshot. Die erste Scheibe verwendet vorbereitete Stammdaten, einen Bestandssnapshot und lokale Demo-Identitäten. Verschiedene Import-IDs werden unabhängig geplant. Das kann bei überlappender Historie zu konkurrierenden Vorschlägen führen. Die Folgestufe vor einem Pilotbetrieb braucht deshalb eine SKU/Lager-Disposition, die bereits offene Bestellungen einrechnet. Keycloak, RabbitMQ, n8n, pgvector und RAG sind im Backlog. Der [Portfolio-Leitfaden](docs/portfolio.md) ordnet die vorhandenen Projektbelege verschiedenen Einstiegsrollen zu.
+
+## ERPNext-Adapter
+
+Der industrielle Freigabeablauf kann Bestellentwürfe an ERPNext übergeben. Die vorhandene Outbox verwendet dafür ein konfigurierbares OrderGateway. Standardmäßig bleibt der lokale Sandbox-Vertrag aktiv.
+
+- [Einrichtung, REST-Vertrag und Architektur](docs/erpnext-integration.md)
+- [Eigene Lernaufgabe](docs/erpnext-lernaufgabe.md)
+- [Tatsächlich ausgeführte Tests und offene Abnahmen](docs/erpnext-testprotokoll.md)
