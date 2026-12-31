@@ -1,36 +1,25 @@
 package io.supplychain.delivery;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import io.supplychain.HttpClients;
-import java.nio.charset.StandardCharsets;
-import java.time.Duration;
 import java.util.UUID;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
 
 @Service
 class Delivery {
     private final JdbcClient db;
-    private final RestClient partner;
-    private final ObjectMapper json;
+    private final OrderGateway gateway;
 
-    Delivery(JdbcClient db, RestClient.Builder builder, ObjectMapper json,
-             @Value("${supplychain.partner-url}") String url) {
+    Delivery(JdbcClient db, OrderGateway gateway) {
         this.db = db;
-        this.json = json;
-        this.partner = HttpClients.internal(builder, url, Duration.ofSeconds(10));
+        this.gateway = gateway;
     }
 
     record Order(UUID id, String sku, String supplier, int quantity) {}
     record Pending(Order order, int attempts) {}
-    record Receipt(String reference) {}
 
     @Scheduled(fixedDelay = 1000)
     @Transactional
@@ -47,13 +36,10 @@ class Delivery {
 
     private void send(Pending pending) {
         var order = pending.order();
-        Receipt receipt;
+        String reference;
         try {
-            byte[] payload = json.valueToTree(order).toString().getBytes(StandardCharsets.UTF_8);
-            receipt = partner.put().uri("/orders/{id}", order.id())
-                .contentType(MediaType.APPLICATION_JSON).contentLength(payload.length)
-                .body(payload).retrieve().body(Receipt.class);
-            if (receipt == null || receipt.reference() == null || receipt.reference().isBlank()) {
+            reference = gateway.send(order);
+            if (reference == null || reference.isBlank()) {
                 recordFailure(pending, "Missing ERP reference", true);
                 return;
             }
@@ -67,7 +53,7 @@ class Delivery {
             return;
         }
         db.sql("update proposal set status = 'SENT', external_reference = ? where id = ?")
-            .params(receipt.reference(), order.id()).update();
+            .params(reference, order.id()).update();
         db.sql("update outbox set completed = true, attempts = attempts + 1, last_error = null where proposal_id = ?")
             .param(order.id()).update();
         audit(order.id(), "SENT");

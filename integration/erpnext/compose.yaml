@@ -1,0 +1,73 @@
+# Separate local ERPNext installation. Based on frappe/frappe_docker.
+services:
+  db:
+    image: mariadb:10.6
+    environment:
+      MARIADB_ROOT_PASSWORD: ${ERPNEXT_DB_PASSWORD:?Set a local database password}
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci", "--skip-character-set-client-handshake"]
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    volumes: [database:/var/lib/mysql]
+  redis:
+    image: redis:7-alpine
+  setup:
+    image: frappe/erpnext:v15.129.5
+    environment:
+      ERPNEXT_DB_PASSWORD: ${ERPNEXT_DB_PASSWORD:?Set a local database password}
+      ERPNEXT_ADMIN_PASSWORD: ${ERPNEXT_ADMIN_PASSWORD:?Set a local admin password}
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    entrypoint: ["bash", "-ec"]
+    command:
+      - |
+        ls -1 apps > sites/apps.txt
+        bench set-config -g db_host db
+        bench set-config -gp db_port 3306
+        bench set-config -g redis_cache redis://redis:6379
+        bench set-config -g redis_queue redis://redis:6379
+        bench set-config -g redis_socketio redis://redis:6379
+        if [ ! -f sites/frontend/site_config.json ]; then
+          bench new-site frontend --db-root-username root --db-root-password "$$ERPNEXT_DB_PASSWORD" --admin-password "$$ERPNEXT_ADMIN_PASSWORD" --mariadb-user-host-login-scope '%' --install-app erpnext --set-default
+        fi
+    volumes: [sites:/home/frappe/frappe-bench/sites, logs:/home/frappe/frappe-bench/logs]
+  backend:
+    image: frappe/erpnext:v15.129.5
+    depends_on:
+      setup:
+        condition: service_completed_successfully
+    volumes:
+      - sites:/home/frappe/frappe-bench/sites
+      - logs:/home/frappe/frappe-bench/logs
+      - ./bootstrap.py:/home/frappe/frappe-bench/apps/frappe/frappe/sc_bootstrap.py:ro
+  websocket:
+    image: frappe/erpnext:v15.129.5
+    command: ["node", "/home/frappe/frappe-bench/apps/frappe/socketio.js"]
+    depends_on:
+      setup:
+        condition: service_completed_successfully
+    volumes: [sites:/home/frappe/frappe-bench/sites, logs:/home/frappe/frappe-bench/logs]
+  frontend:
+    image: frappe/erpnext:v15.129.5
+    command: ["nginx-entrypoint.sh"]
+    environment:
+      BACKEND: backend:8000
+      FRAPPE_SITE_NAME_HEADER: frontend
+      SOCKETIO: websocket:9000
+      UPSTREAM_REAL_IP_ADDRESS: 127.0.0.1
+      UPSTREAM_REAL_IP_HEADER: X-Forwarded-For
+      UPSTREAM_REAL_IP_RECURSIVE: "off"
+      PROXY_READ_TIMEOUT: 120
+      CLIENT_MAX_BODY_SIZE: 5m
+    depends_on: [backend, websocket]
+    volumes: [sites:/home/frappe/frappe-bench/sites, logs:/home/frappe/frappe-bench/logs]
+    ports: ["127.0.0.1:18080:8080"]
+volumes:
+  database:
+  sites:
+  logs:

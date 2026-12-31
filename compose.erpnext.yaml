@@ -1,0 +1,15 @@
+services:
+  erp:
+    environment:
+      SUPPLYCHAIN_ERP_PROVIDER: erpnext
+      ERPNEXT_URL: ${ERPNEXT_URL:?Set the ERPNext sandbox URL}
+      ERPNEXT_TOKEN_FILE: /run/secrets/erpnext_token
+      ERPNEXT_COMPANY: ${ERPNEXT_COMPANY:?Set the ERPNext demo company}
+      ERPNEXT_ITEM_MAPPING: ${ERPNEXT_ITEM_MAPPING:?Set the item mapping JSON}
+      ERPNEXT_SUPPLIER_MAPPING: ${ERPNEXT_SUPPLIER_MAPPING:?Set the supplier mapping JSON}
+    secrets:
+      - erpnext_token
+
+secrets:
+  erpnext_token:
+    file: ${ERPNEXT_TOKEN_FILE:?Set the path to the ERPNext API token file}
