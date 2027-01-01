@@ -4,6 +4,7 @@ export interface Session {
   canApprove: boolean;
   canAudit?: boolean;
   canReceive?: boolean;
+  nemotronAvailable?: boolean;
 }
 
 export interface Day { date: string; units: number }
@@ -61,6 +62,10 @@ export interface Proposal extends Summary {
   forecast: { model: string; cutoff: string; demand: number; candidateMae: number; baselineMae: number; daily?: Day[]; evaluation?: ForecastEvaluation };
 }
 
+export interface Vendor { id: string; name: string; email: string; phone: string; version: number }
+export interface Terms { sku: string; price: number; minimum: number; days: number }
+export interface Directory { products: {sku: string; name: string}[]; entries: { supplier: Vendor; offers: Terms[] }[] }
+
 export interface SupplierComparison {
   currency: string;
   plannedSupplier: string;
@@ -105,8 +110,12 @@ export interface PolicyAnswer {
   sources: PolicySource[];
 }
 
+export interface ChatTurn { question: string; answer: string }
+
 export interface AssistantAnswer {
-  tool: 'get_receiving_summary' | 'get_proposal_facts' | 'search_policies' | 'simulate_delivery_delay';
+  analysis?: string | null;
+  findings?: { title: string; evidence: string; analysis: string | null }[];
+  tool: 'review_procurement' | 'get_receiving_summary' | 'get_proposal_facts' | 'search_policies' | 'simulate_delivery_delay';
   mode: 'model' | 'facts';
   message: string;
   destination: 'receiving' | 'forecast' | null;
@@ -221,6 +230,13 @@ export class Api {
     return this.request<Proposal>('/proposals/' + encodeURIComponent(id));
   }
 
+  directory() { return this.request<Directory>('/suppliers'); }
+
+  saveVendor(vendor: Vendor, offers: Terms[]) {
+    const {id, ...data} = vendor;
+    return this.request<Vendor>('/suppliers/' + encodeURIComponent(id), 'PUT', {...data, offers});
+  }
+
   suppliers(id: string) {
     return this.request<SupplierComparison>('/proposals/' + encodeURIComponent(id) + '/suppliers');
   }
@@ -259,8 +275,8 @@ export class Api {
     return this.request<Explanation>('/proposals/' + id + '/explanation', 'POST', undefined, 46000);
   }
 
-  askAboutProposal(id: string, question: string, delayDays?: number) {
-    return this.request<AssistantAnswer>('/proposals/' + encodeURIComponent(id) + '/assistant', 'POST', { question, delayDays }, 24000);
+  askAboutProposal(id: string, question: string, delayDays?: number, review = false, history: ChatTurn[] = [], cloud = false) {
+    return this.request<AssistantAnswer>('/proposals/' + encodeURIComponent(id) + (cloud && review ? '/assistant?nemotron=true' : '/assistant'), 'POST', { question, delayDays, review, history }, review ? 49000 : 35000);
   }
 
   approve(id: string) {
@@ -293,20 +309,31 @@ export class Api {
       + '/corrections/' + encodeURIComponent(correctionId), 'PUT', { quantity, reason });
   }
 
-  private async request<T>(path: string, method = 'GET', body?: CafeDraft | Batch | { reason: string } | { question: string; delayDays?: number }
+  private async request<T>(path: string, method = 'GET', body?: (Omit<Vendor, "id"> & {offers: Terms[]}) | CafeDraft | Batch | { reason: string } | { question: string; delayDays?: number; review?: boolean; history?: ChatTurn[] }
     | { quantity: number; deliveryNote?: string; reason?: string }, timeout = 12000): Promise<T> {
     let response: Response;
     try {
-      response = await fetch('/api' + path, {
+      const send = () => fetch('/api' + path, {
         method, cache: 'no-store', credentials: 'omit',
         headers: { Authorization: this.authorization, 'Content-Type': 'application/json' },
         body: body && JSON.stringify(body),
         signal: AbortSignal.timeout(timeout),
       });
+      response = await send();
+      if (path === '/session' && method === 'GET') {
+        for (const delay of [500, 1000, 2000, 3000, 4000]) {
+          if (![502, 503, 504].includes(response.status)) break;
+          await new Promise(resolve => setTimeout(resolve, delay));
+          response = await send();
+        }
+      }
     } catch {
       throw new Error('Das ERP ist momentan nicht erreichbar. Bitte erneut versuchen.');
     }
     if (!response.ok) {
+      if (path === '/session' && [502, 503, 504].includes(response.status)) {
+        throw new Error('Das ERP ist noch nicht erreichbar. Bitte versuche die Anmeldung gleich erneut.');
+      }
       const problem = await response.json().catch(() => null);
       if (path.startsWith('/imports/') && [400, 404, 409].includes(response.status)
           && typeof problem?.detail === 'string') {
@@ -318,6 +345,8 @@ export class Api {
       if (path.endsWith('/assistant') && response.status === 400) {
         throw new Error('Gib eine Frage mit höchstens 300 Zeichen und für die Simulation 0 bis 28 ganze Kalendertage ein.');
       }
+      if (path.startsWith('/suppliers/') && response.status === 409) throw new Error('Name bereits vergeben oder Eintrag zwischenzeitlich geändert. Bitte Liste neu laden.');
+      if (path.startsWith('/suppliers/') && response.status === 400) throw new Error('Prüfe Kontaktdaten und Konditionen. Jeder Artikel darf nur einmal vorkommen.');
       const messages: Record<number, string> = {
         400: 'Ungültige Absatzdaten. Prüfe SKU, Datum und Stückzahlen.',
         401: 'Benutzername oder Passwort wurde nicht akzeptiert.',

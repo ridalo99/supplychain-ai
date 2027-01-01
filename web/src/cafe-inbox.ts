@@ -1,4 +1,4 @@
-import {Component, input, signal, effect} from '@angular/core';
+import {Component, input, signal, effect, output} from '@angular/core';
 import {Api, CafeReview} from './api';
 
 @Component({
@@ -54,6 +54,7 @@ export class CafeInbox {
  readonly api=input.required<Api>();
  readonly approval=input.required<boolean>();
  readonly version=input.required<number>();
+ readonly approved=output<CafeReview[]>();
  readonly legacyIngredients=[
    {id:'coffee-beans',name:'Kaffeebohnen',unit:'g'},
    {id:'milk',name:'Milch',unit:'ml'},
@@ -75,6 +76,7 @@ export class CafeInbox {
    try{
      const rows=await this.api().cafeList();
      if(current!==this.generation)return;
+     this.approved.emit(rows.filter(r=>r.decision==="APPROVED"));
      this.open.set(rows.filter(r=>!r.decision));this.closed.set(rows.filter(r=>r.decision));this.loaded.set(true);
    }catch{this.error.set('Gastronomie-Vorschläge konnten nicht geladen werden. Bitte neu laden.');}
    finally{if(current===this.generation)this.busy.set(false);}

@@ -8,6 +8,11 @@
 4. **Integration** – Externe Bestellreferenz und Audit öffnen. Erklären, wie die stabile Bestell-ID bei einer verlorenen Partnerantwort wirkt.
 5. **Qualität** – Testprotokoll und CI-Workflow öffnen. Den Unterschied zwischen einer echten Rollenprüfung im Backend und einer ausgeblendeten Aktion im Browser erläutern.
 
+## Zwei vertiefende Beispiele
+
+- **KI und Beschaffung** – Im Absatzimport das Beschaffungsbeispiel für PMP-450 laden. Unter **Bedarf und Angebote prüfen** nach dem Einfluss der Mindestmenge fragen. Für 168 benötigte Stück verlangt Neckar die Abnahme von 200 Stück. Das sind 32 Stück Überbestand. Die Konditionen mit der KI-Antwort abgleichen.
+- **Lieferantenverwaltung** – Als Einkauf die Konditionen eines Testlieferanten erfassen und im Vergleich prüfen. Eine veraltete Bearbeitung wird über die Versionsnummer erkannt. Eine Freigabe verändert die Bestellmenge nicht automatisch auf die Mindestmenge eines Vergleichsangebots.
+
 ## Belege nach Einstiegsrolle
 
 | Rolle | Zeigbarer Projektbeleg | Gesprächspunkt |
@@ -16,6 +21,7 @@
 | Angular / Fullstack | Responsiver Arbeitsplatz, typisierte API, Rollenwechsel und Fehlerzustände | Wie der Browser den Prozessstatus vom ERP bezieht und Fehler sichtbar macht |
 | ERP / IT-Consulting | Durchgängiger Beschaffungsvorgang, Prozess- und Datenmodell | Regeln für Fehlmengen, Rollen und Partnerverantwortung aus Fachanforderungen ableiten |
 | Data Engineering | Validierte Zeitreihe, Datenlückenprüfung, Import-Idempotenz und persistierte Prognose-Evidenz | Duplikate, explizite Nullabsätze und Herkunft der Eingabedaten |
+| Generative KI | Ollama, Tool Calling, Gesprächskontext und getrennte Analysen von Bedarf und Angeboten | Welche Plausibilitätsprüfungen greifen und wo eine fachliche Kontrolle nötig bleibt |
 | ML / AI Engineering | Python-Service, saisonale Baseline und zeitbasierter Holdout | Datenleckage vermeiden und entscheiden, wann ein einfaches Modell vorzuziehen ist |
 | Systemintegration | REST-Sandbox, Wiederholungen, stabile externe Referenz und Audit | Zustellgarantien bei Timeout nach erfolgreicher Annahme |
 | DevOps | Compose, versionierte Datenbankmigration und GitHub-Actions-Workflow | Lokale Reproduzierbarkeit, sichere Konfiguration und Fehlerdiagnose |
@@ -23,7 +29,12 @@
 
 ## Formulierung für den Lebenslauf
 
-**SupplyChain AI | Eigenprojekt**  
-Entwickelte einen durchgängigen Beschaffungsworkflow mit Java 21, Spring Boot, Angular, FastAPI und PostgreSQL. Implementierte zeitbasierte Bedarfsprognose, rollenbasierte Freigaben und wiederholbare ERP-Übertragung per Transactional Outbox. Prüfte Geschäftsregeln und Integration auf Unit-, API- und Browserebene mit JUnit, pytest und Playwright.
+**SupplyChain AI | Eigenprojekt · Java 21, Spring Boot, Angular, Python, FastAPI, PostgreSQL, Docker**
 
-Für eine Cloud-Bewerbung den lokalen Betrieb und die CI-Konfiguration belegen. Cloud-Deployment, OIDC und RAG erst nach Umsetzung als vorhandene Funktionen nennen.
+- Entwickelte eine Beschaffungsanwendung mit Bedarfsprognose, Lieferantenverwaltung, rollenbasierten Freigaben und Wareneingang.
+- Integrierte einen lokalen LLM-Assistenten mit Ollama und vier lesenden Werkzeugen für Bestellvorschläge, Lieferverzug, Wareneingänge und Richtlinien. Ergänzte Rückfragen und einen Vergleich von Lieferantenangeboten.
+- Implementierte eine wiederholbare ERP-Übertragung per Transactional Outbox und prüfte den Ablauf mit JUnit, pytest und Playwright.
+
+## Im Gespräch präzise einordnen
+
+Die Anwendung verarbeitet synthetische Daten. Der Bestellprozess wurde gegen eine lokale ERP-Sandbox getestet. Der Assistent kombiniert zwei fachliche Analysen in einer dritten Modellanfrage. Die Reihenfolge ist vorgegeben. Die optionale NVIDIA-Anbindung ist mit simulierten API-Antworten getestet. Ein Live-Vergleich mit Nemotron, autonome Agenten, produktiver ERP-Betrieb und messbare Einsparungen sind keine belegten Projektergebnisse.

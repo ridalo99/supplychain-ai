@@ -22,7 +22,7 @@ test('Geführte Demo behält den Vorgang beim Rollenwechsel und lädt die ERP-Qu
     await planner.getByRole('button', { name: 'Lager', exact: true }).click();
     await expect(planner.getByLabel('Benutzername')).toHaveValue('warehouse');
     await expect(planner.getByLabel('Passwort')).toBeFocused();
-    await expect(planner.getByLabel('Passwort')).toHaveValue('');
+    await expect(planner.getByLabel('Passwort')).toHaveValue('local-warehouse-demo');
     await login(planner, 'planner');
     await planner.getByRole('button', { name: 'Industrie-Datensatz laden' }).click();
 
@@ -114,6 +114,11 @@ test('Geführte Demo behält den Vorgang beim Rollenwechsel und lädt die ERP-Qu
     await login(approver, 'approver');
     await expect(approver.getByRole('link', { name: 'Audit', exact: true })).toHaveAttribute('aria-current', 'page');
     await expect(approver.getByText('ERP-Quittung gespeichert', { exact: true })).toBeVisible();
+    await approver.getByRole('link',{name:'Vorgänge',exact:true}).click();
+    await approver.getByRole('button',{name:/Zustellung prüfen/}).click();
+    await approver.getByLabel('Vorgänge suchen').fill(proposal.id);
+    await expect(approver.locator('.case-list')).toContainText('Übertragen');
+    await expect(approver.locator('.case-list a').first()).toHaveAttribute('href',new RegExp(proposal.id));
   } finally {
     await Promise.all([planner.close(), approver.close()]);
   }
@@ -326,8 +331,9 @@ test('Direkte Links und Browsernavigation trennen die Arbeitsbereiche', async ({
   await expect(page.getByRole('link', { name: 'Absatzimport' })).toHaveCount(0);
 });
 
-test('Aufgaben im Einkauf zeigen nur bearbeitbare Freigaben und fehlgeschlagene Zustellungen', async ({ page }) => {
+test('Aufgaben im Einkauf zeigen Freigaben und alle ERP-Zustellungen', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 780 });
+  await page.route('**/api/cafe-reviews', route => route.fulfill({ json: [] }));
   let deliveryStatus = 'FAILED';
   await page.route('**/api/proposals/worklist?*', route => {
     const params = new URL(route.request().url()).searchParams;
@@ -338,13 +344,13 @@ test('Aufgaben im Einkauf zeigen nur bearbeitbare Freigaben und fehlgeschlagene 
       { id: '00000000-0000-0000-0000-000000000004', sku: 'IN-ZUSTELLUNG', quantity: 8, status: 'APPROVED' },
       { id: '00000000-0000-0000-0000-000000000005', sku: 'ABGELEHNT-1', quantity: 6, status: 'REJECTED' },
     ];
-    const failed = items.filter(item => item.status === 'FAILED');
+    const deliveries = items.filter(item => ['APPROVED', 'SENT', 'FAILED'].includes(item.status));
     const approval = items.filter(item => item.quantity > 0 && item.status === 'PROPOSED');
-    const pool = params.get('queue') === 'DELIVERY' ? failed : params.get('queue') === 'APPROVAL' ? approval : items;
+    const pool = params.get('queue') === 'DELIVERY' ? deliveries : params.get('queue') === 'APPROVAL' ? approval : items;
     const search = (params.get('q') ?? '').toLowerCase();
     const filtered = pool.filter(item => item.sku.toLowerCase().includes(search));
     return route.fulfill({ json: {
-      items: filtered, counts: { all: items.length, delivery: failed.length, approval: approval.length, receiving: 0 },
+      items: filtered, counts: { all: items.length, delivery: deliveries.length, approval: approval.length, receiving: 0 },
       total: filtered.length, page: 1, pages: 1,
     }});
   });
@@ -359,7 +365,7 @@ test('Aufgaben im Einkauf zeigen nur bearbeitbare Freigaben und fehlgeschlagene 
   await expect(page.getByRole('link', { name: /NULLBEDARF/ })).toHaveCount(0);
   await expect(page.getByRole('link', { name: /IN-ZUSTELLUNG/ })).toHaveCount(0);
 
-  await inbox.getByRole('button', { name: 'Zustellung prüfen 1' }).click();
+  await inbox.getByRole('button', { name: 'Zustellung prüfen 2' }).click();
   await expect(page.getByRole('link', { name: /ZUSTELLUNG-1/ })).toBeVisible();
   await expect(page.getByRole('link', { name: /FREIGABE-1/ })).toHaveCount(0);
   const search = page.getByLabel('Vorgänge suchen');
@@ -368,8 +374,9 @@ test('Aufgaben im Einkauf zeigen nur bearbeitbare Freigaben und fehlgeschlagene 
   await search.clear();
   deliveryStatus = 'SENT';
   await page.getByRole('button', { name: 'Aktualisieren' }).click();
-  await expect(inbox.getByRole('button', { name: 'Zustellung prüfen 0' })).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByText('Es gibt keine fehlgeschlagenen Zustellungen.')).toBeVisible();
+  await expect(inbox.getByRole('button', { name: 'Zustellung prüfen 2' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('link', { name: /ZUSTELLUNG-1/ })).toContainText('Übertragen');
+  await expect(page.getByRole('link', { name: /IN-ZUSTELLUNG/ })).toBeVisible();
   await inbox.getByRole('button', { name: 'Alle Vorgänge 5' }).click();
   await expect(page.getByRole('link', { name: /NULLBEDARF/ })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
@@ -444,7 +451,7 @@ test('Wareneingang bucht Teil- und Restlieferung und korrigiert eine Lieferung',
   await page.getByRole('button', { name: 'KI-Assistent' }).click();
   await page.getByRole('button', { name: 'Was ist noch offen?' }).click();
   const questions = page.getByRole('region', { name: 'Fragen zu diesem Vorgang' });
-  await expect(questions.getByText('Offen: ' + proposal.quantity + ' Stück.', { exact: false })).toBeVisible();
+  await expect(questions.getByRole('status').getByText('Offen: ' + proposal.quantity + ' Stück.', { exact: false })).toBeVisible();
   await questions.getByRole('link', { name: 'Zum Wareneingang' }).click();
   await expect(page.getByRole('heading', { name: 'Wareneingang', exact: true })).toBeFocused();
 
@@ -553,4 +560,89 @@ test('Wareneingang bucht Teil- und Restlieferung und korrigiert eine Lieferung',
   await expect(reversalRow.locator('code')).toHaveAttribute('title', bookingId!);
   await expect(page.getByRole('region', { name: 'Offene Zugänge' }).getByText('2 Stück offen')).toBeVisible();
 
+});
+
+test('Beschaffungsprüfung zeigt beide Fachbereiche und ihre ERP-Daten', async ({ page }) => {
+  test.setTimeout(155_000);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Demo starten' }).click();
+  await login(page, 'planner');
+  await page.getByRole('button', { name: 'Industrie-Datensatz laden' }).click();
+  await page.getByRole('button', { name: 'Industrie-Vorschlag berechnen' }).click();
+  await page.getByRole('button', { name: 'KI-Assistent', exact: true }).click({ timeout: 30000 });
+  const questions = page.getByRole('region', { name: 'Fragen zu diesem Vorgang' });
+  await questions.getByRole('button', { name: 'Bedarf und Angebote prüfen' }).click({ timeout: 30000 });
+  await expect(questions.getByRole('heading', { name: 'Bedarf und Bestand' })).toBeVisible({ timeout: 51000 });
+  await expect(questions.getByRole('heading', { name: 'Lieferanten und Kosten' })).toBeVisible();
+  await expect(questions).toContainText('Bestellvorschlag: 303 Stück');
+  if (process.env['SC_REQUIRE_MODEL']) {
+    await expect(questions).toContainText('KI-Einschätzung aus beiden Fachbereichen');
+  }
+  await questions.getByLabel('Deine Frage').fill('Was bedeutet das für den Bestand?');
+  const next = page.waitForRequest(r => r.url().endsWith('/assistant') && r.method() === 'POST');
+  await questions.getByRole('button', { name: 'Nachfragen' }).click();
+  const body = (await next).postDataJSON();
+  expect(body.history).toHaveLength(1);
+  expect(body.history[0].question).toContain('Lieferantenangebote');
+  expect(body.review).toBe(true);
+  await expect(questions.getByText('Gesprächsverlauf (2)')).toBeVisible({ timeout: 51000 });
+  await questions.getByRole('button', { name: 'Neues Gespräch' }).click();
+  await expect(questions.getByText(/Gesprächsverlauf/)).toHaveCount(0);
+  await expect(questions.getByLabel('Deine Frage')).toHaveValue('');
+});
+
+
+test('Demo-Rollen füllen die öffentlichen Beispieldaten aus', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', {name: 'Demo starten'}).click();
+  await page.getByText('Standard-Demo-Zugangsdaten').click();
+  for (const [role, user] of Object.entries({Disposition: 'planner', Einkauf: 'approver', Lager: 'warehouse', Revision: 'auditor'})) {
+    await page.locator('.demo-credentials').getByRole('button', {name: role, exact: true}).click();
+    await expect(page.getByLabel('Benutzername')).toHaveValue(user);
+    await expect(page.getByLabel('Passwort')).toHaveValue('local-' + user + '-demo');
+  }
+});
+
+test('Lieferantenverzeichnis speichert Kontakte und Konditionen', async ({page}) => {
+  await page.goto('/?ansicht=vorgaenge');
+  await login(page, 'approver');
+  await page.getByRole('link', {name:'Lieferanten',exact:true}).click();
+  const directory = page.locator('sc-directory');
+  const name = 'Testfirma ' + Date.now();
+  await directory.getByText('Lieferant anlegen').click();
+  await directory.getByLabel('Firmenname').fill(name);
+  await directory.getByLabel('E-Mail').fill('demo@example.org');
+  await directory.getByText('Artikel hinzufügen').click();
+  await directory.getByRole('combobox').selectOption('FLT-084');
+  await directory.getByLabel('Stückpreis netto').fill('12.25');
+  await directory.getByText('Lieferant speichern').click();
+  const vendor = directory.locator('article').filter({hasText:name});
+  await expect(vendor).toContainText('12,25');
+  await vendor.getByText('Bearbeiten').click();
+  await directory.getByLabel('Firmenname').fill(name + ' GmbH');
+  await directory.getByLabel('Stückpreis netto').fill('13.50');
+  await directory.getByText('Lieferant speichern').click();
+  await expect(vendor).toContainText('GmbH');
+  await directory.getByText('Liste neu laden').click();
+  await expect(vendor).toContainText('13,50');
+});
+
+test('Anmeldung wartet auf das ERP und wiederholt nur temporäre Fehler', async ({page}) => {
+  let attempts = 0;
+  await page.route('**/api/session', async route => {
+    attempts++;
+    if (attempts === 1) return route.fulfill({status: 502});
+    if (attempts === 2) return route.fulfill({status: 401});
+    return route.continue();
+  });
+  await page.goto('/');
+  await page.getByLabel('Passwort').fill('invalid');
+  await page.getByRole('button', {name:'Anmelden'}).click();
+  await expect(page.getByRole('alert')).toContainText('Passwort wurde nicht akzeptiert');
+  expect(attempts).toBe(2);
+  attempts = 0;
+  await page.unroute('**/api/session');
+  await page.route('**/api/session', route => ++attempts === 1 ? route.fulfill({status:503}) : route.continue());
+  await login(page,'approver');
+  expect(attempts).toBe(2);
 });

@@ -10,5 +10,8 @@
 | 006 | Angenommen | Linearer Trend mit Wochentagsprofil gegen saisonal-naive Baseline. Die vorletzte Woche entscheidet die Auswahl anhand von MAE. Die letzte Woche evaluiert das gewählte Modell und die Baseline anhand von MAE und WAPE. Die operative Prognose nutzt anschließend alle Importtage. Rolling-Origin und segmentierte Qualitätsgrenzen folgen vor einer produktiven Pilotierung. |
 | 007 | Vorgeschlagen | RAG nutzt pgvector mit ACL-Filterung. Tool Calling liefert überprüfbare Fakten, während die ERP-Domäne Menge, Status und Freigabe kontrolliert. |
 | 008 | Angenommen | Externes ERP über REST-Port und ausführbare idempotente Sandbox. Echte Partnerverträge können zusätzliche Statusabfragen und manuelle Reconciliation erfordern. n8n folgt als Adapter außerhalb der Transaktion. |
+| 009 | Angenommen | Die Beschaffungsprüfung trennt Bestands- und Angebotsanalyse. Der dritte Modellaufruf fasst die Ergebnisse zusammen. Java berechnet die Vergleichswerte. Die Oberfläche zeigt sie auch bei einem Modellausfall. |
+| 010 | Angenommen | Nur die Einkaufsrolle darf Lieferanten und Konditionen pflegen. Die API schreibt beide in einer Transaktion und prüft die Versionsnummer. |
+| 011 | Angenommen | Das Gespräch bleibt im Browser und wird beim Vorgangswechsel verworfen. Die letzten drei Gesprächsrunden liefern Kontext. Ein externer Modellaufruf setzt serverseitige Konfiguration und die Auswahl im Formular voraus. |
 
 Die erste lauffähige Scheibe wurde mit Spring Boot 3.5.16 umgesetzt. Diese Version ist laut Hersteller die letzte Ausgabe mit OSS-Support in der 3.5-Linie. Ein Wechsel auf eine gepflegte Linie gehört vor eine extern erreichbare Bereitstellung. [Spring-Boot-Release-Hinweis](https://spring.io/blog/2026/06/25/spring-boot-3-5-16-available-now/)

@@ -37,6 +37,7 @@ class Access {
             .csrf(csrf -> csrf.disable())
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(rules -> rules
+                .requestMatchers("/api/suppliers", "/api/suppliers/*").hasRole("APPROVER")
                 .requestMatchers(HttpMethod.PUT, "/api/cafe-reviews/*").hasRole("PLANNER")
                 .requestMatchers(HttpMethod.POST, "/api/cafe-reviews/*/*").hasRole("APPROVER")
                 .requestMatchers(HttpMethod.GET, "/api/cafe-reviews").hasAnyRole("PLANNER","APPROVER")

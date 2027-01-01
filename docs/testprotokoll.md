@@ -1,5 +1,22 @@
 # Testprotokoll
 
+## 1. Januar 2027 · Beschaffungsprüfung und Lieferantenverwaltung
+
+Die Tests verwendeten eine isolierte lokale PostgreSQL-Datenbank und die ERP-Sandbox mit synthetischen Daten.
+
+| Prüfung | Ergebnis |
+|---|---|
+| Java 21 und JUnit | 31 bestanden, zwei optionale Live-Modelltests im Standardlauf übersprungen |
+| Forecast und pytest | 5 bestanden, eine Warnung zum AnyIO-Alias in Starlette |
+| HTTP-Abnahme | Import, Rollen, konkurrierende Freigaben, Audit, Lieferhorizont, Mindestmengen und Duplikatschutz bestanden |
+| Angular und Playwright | Produktionsbuild erfolgreich. 17 Szenarien im Hauptlauf bestanden. Den Lagerfall separat mit der Lagerrolle geprüft, insgesamt 18 bestanden. |
+
+Die Prüfung der offenen Wareneingangsmenge bezog sich zunächst auf zwei identische Textstellen im Gesprächsverlauf und im aktuellen Ergebnis. Nach Einschränkung auf die aktuelle Antwort bestand der Test für Teilbuchung, Restlieferung und Korrektur.
+
+**Modellgrenzen.** Qwen 2.5 3B wurde lokal mit synthetischen Bestelldaten erprobt. Das Modell deutete in einzelnen Läufen Mengen falsch. Die sichtbaren ERP-Fakten bleiben maßgeblich. Der Test für NVIDIA verwendet simulierte HTTP-Antworten. Die Tests belegen keine allgemeine Antwortqualität oder produktive Einsparung.
+
+## Historische Testläufe
+
 Prüfdatum 8. Dezember 2026. Java 21 im Maven-/Temurin-Container, Python 3.12 im Forecast-Container, PostgreSQL 17 in Docker Compose. Die API-Prüfungen verwenden einen separaten Compose-Projektnamen und Port 18080.
 
 ## Planung

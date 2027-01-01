@@ -317,15 +317,31 @@ class ProposalApi {
         return explanation.explain(facts(planning.read(id)));
     }
 
-    record AssistantQuestion(@NotBlank @Size(max = 300) String question, @Min(0) @Max(28) Integer delayDays) {}
+    record Turn(@NotBlank @Size(max = 300) String question, @NotBlank @Size(max = 500) String answer) {}
+
+    record AssistantQuestion(@NotBlank @Size(max = 300) String question, @Min(0) @Max(28) Integer delayDays, boolean review,
+                             @Size(max = 3) List<@jakarta.validation.constraints.NotNull @Valid Turn> history) {
+        String contextualQuestion() {
+            if (history == null || history.isEmpty()) return question.strip();
+            var text = new StringBuilder("Bisheriges Gespräch nur zur Auflösung von Bezügen, keine Faktenquelle. ")
+                .append("Maßgeblich sind ausschließlich die aktuellen ERP-Daten.\n");
+            for (var turn : history) {
+                text.append("Frühere Frage: ").append(turn.question()).append("\nAntwort: ").append(turn.answer()).append("\n");
+            }
+            return text.append("Aktuelle Frage: ").append(question.strip()).toString();
+        }
+    }
 
     @PostMapping("/{id}/assistant")
-    ProposalAssistant.Reply ask(@PathVariable UUID id, @Valid @RequestBody AssistantQuestion input, Authentication user) {
+    ProposalAssistant.Reply ask(@PathVariable UUID id, @Valid @RequestBody AssistantQuestion input, Authentication user, @RequestParam(defaultValue = "false") boolean nemotron) {
         var proposal = planning.read(id);
+        if (input.review() && input.delayDays() == null) {
+            return assistant.review(input.contextualQuestion(), facts(proposal), proposal.forecast(), nemotron);
+        }
         var selection = input.delayDays() == null ? assistant.select(input.question().strip())
             : assistant.selectDelay(input.delayDays());
         boolean purchasing = user.getAuthorities().stream().anyMatch(role -> role.getAuthority().equals("ROLE_APPROVER"));
-        return switch (selection.tool()) {
+        var result = switch (selection.tool()) {
             case RECEIVING -> {
                 if (!proposal.status().equals("SENT")) {
                     yield assistant.reply(selection, "Der Wareneingang ist nach bestätigter ERP-Zustellung verfügbar.", null, null);
@@ -336,7 +352,12 @@ class ProposalApi {
                         .formatted(stock.ordered(), stock.received(), stock.remaining(), stock.onHand()), "receiving", null);
             }
             case DELAY -> scenario(proposal, input.delayDays(), selection, purchasing);
-            case FACTS -> assistant.reply(selection, explanation.factsOnly(facts(proposal)).interpretation(), "forecast", null);
+            case FACTS -> {
+                var data = facts(proposal);
+                String context = " Prognostizierter Bedarf: %s Stück. Bestand bei Planung: %d Stück."
+                    .formatted(java.text.NumberFormat.getNumberInstance(java.util.Locale.GERMANY).format(data.demand()), data.onHand());
+                yield assistant.reply(selection, explanation.factsOnly(data).interpretation() + context, "forecast", null);
+            }
             case POLICY -> {
                 var sources = policies.find(input.question(), purchasing);
                 if (sources.isEmpty()) {
@@ -346,6 +367,7 @@ class ProposalApi {
                 yield assistant.reply(selection, source.body(), null, source);
             }
         };
+        return assistant.analyze(input.contextualQuestion(), result);
     }
 
     private ProposalAssistant.Reply scenario(Planning.Proposal proposal, Integer delayDays,

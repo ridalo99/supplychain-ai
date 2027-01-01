@@ -1,3 +1,4 @@
+import { SupplierDirectory } from './supplier-directory';
 import { CafeInbox } from './cafe-inbox';
 import { PosPreview } from './pos-preview';
 import { CurrencyPipe, DatePipe, DecimalPipe, PercentPipe, registerLocaleData } from '@angular/common';
@@ -5,7 +6,7 @@ import localeDe from '@angular/common/locales/de';
 import { Component, LOCALE_ID, computed, effect, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { bootstrapApplication } from '@angular/platform-browser';
-import { Api, AuditEntry, Batch, Day, Explanation, PolicySource, Proposal, Queue, Session, Status, SupplierComparison, WorklistResult } from './api';
+import { Api, CafeReview, AuditEntry, Batch, Day, Explanation, PolicySource, Proposal, Queue, Session, Status, SupplierComparison, WorklistResult } from './api';
 import { ForecastChart } from './forecast-chart';
 import { PolicySearch } from './policy-search';
 import { Receiving } from './receiving';
@@ -14,7 +15,7 @@ import { Inventory } from './inventory';
 
 registerLocaleData(localeDe);
 
-type Page = 'vorgaenge' | 'import' | 'wissen' | 'vorgang' | 'lager';
+type Page = 'partner' | 'vorgaenge' | 'import' | 'wissen' | 'vorgang' | 'lager';
 type Section = 'uebersicht' | 'prognose' | 'lieferanten' | 'audit';
 type Destination = { page: Exclude<Page, 'vorgang' | 'lager'> } | { page: 'lager'; sku?: string }
   | { page: 'vorgang'; id: string; section: Section; receipt?: boolean };
@@ -25,7 +26,7 @@ const QUEUE_LABELS: Record<Queue, string> = {
 
 @Component({
   selector: 'sc-workbench',
-  imports: [CafeInbox, PosPreview, CurrencyPipe, DatePipe, DecimalPipe, PercentPipe, FormsModule, ForecastChart, PolicySearch, Receiving, ProposalQuestions, Inventory],
+  imports: [SupplierDirectory, CafeInbox, PosPreview, CurrencyPipe, DatePipe, DecimalPipe, PercentPipe, FormsModule, ForecastChart, PolicySearch, Receiving, ProposalQuestions, Inventory],
   templateUrl: './workbench.html',
   host: {
     '(window:popstate)': 'restoreLocation()',
@@ -65,15 +66,19 @@ class Workbench {
   private readonly listRevision = signal(0);
   protected readonly savedViews = signal<SavedView[]>([]);
   protected viewName = '';
+  protected readonly approvedCafe = signal<CafeReview[]>([]);
+  protected readonly cafeDeliveries = computed(() => this.approvedCafe().filter(r =>
+    (r.id + ' ' + r.payload.location + ' ' + (r.payload.location === 'Sued' ? 'Süd' : '') + ' ' + r.payload.day)
+      .toLowerCase().includes(this.search().trim().toLowerCase())));
   protected readonly queues = computed(() => (Object.keys(QUEUE_LABELS) as Queue[])
     .filter(key => this.canUseQueue(key)).map(key => ({
-      key, label: QUEUE_LABELS[key], count: this.worklist()?.counts[key] ?? 0,
+      key, label: QUEUE_LABELS[key], count: (this.worklist()?.counts[key] ?? 0) + (key === 'delivery' ? this.approvedCafe().length : 0),
     })));
   protected readonly statuses: Status[] = ['PROPOSED', 'APPROVED', 'SENT', 'FAILED', 'REJECTED'];
   protected readonly emptyCases = computed(() => {
     if (this.search().trim() || (this.queue() === 'all' && this.statusFilter())) return 'Keine passenden Vorgänge.';
     if (this.queue() === 'approval') return 'Kein Vorschlag wartet auf Freigabe.';
-    if (this.queue() === 'delivery') return 'Es gibt keine fehlgeschlagenen Zustellungen.';
+    if (this.queue() === 'delivery') return 'Noch keine freigegebenen Industrie-Bestellungen.';
     if (this.queue() === 'receiving') return 'Alle bestätigten Bestellungen sind vollständig eingegangen.';
     return 'Noch keine Vorschläge vorhanden.';
   });
@@ -143,10 +148,16 @@ class Workbench {
       this.listLoading.set(true);
       this.listError.set('');
       let active = true;
+      let refresh: ReturnType<typeof setTimeout> | undefined;
       const timer = setTimeout(async () => {
         try {
           const result = await this.api.worklist(queue, term, status, page);
-          if (active) this.worklist.set(result);
+          if (active) {
+            this.worklist.set(result);
+            if (queue === 'delivery' && result.items.some(item => item.status === 'APPROVED')) {
+              refresh = setTimeout(() => this.invalidateWorklist(), 5000);
+            }
+          }
         } catch {
           if (active) this.listError.set('Die Vorgangsliste konnte nicht geladen werden. Wähle „Aktualisieren“.');
         } finally {
@@ -156,6 +167,7 @@ class Workbench {
       onCleanup(() => {
         active = false;
         clearTimeout(timer);
+        clearTimeout(refresh);
       });
     });
     effect(onCleanup => {
@@ -200,7 +212,7 @@ class Workbench {
     const params = new URLSearchParams(location.search);
     const id = params.get('vorgang') ?? '';
     const page = params.get('ansicht');
-    if (page === 'import') return { page };
+    if (page === 'import' || page === 'partner') return { page };
     if (page === 'lager') return { page, sku: params.get('artikel')?.slice(0, 100) || undefined };
     if (page === 'wissen' || location.hash === '#policy-title') return { page: 'wissen' };
     if (!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id)) {
@@ -278,7 +290,7 @@ class Workbench {
 
   private async loadDestination(): Promise<void> {
     const destination = this.destination();
-    if (destination.page === 'import' && !this.session()?.canPlan) {
+    if ((destination.page === 'import' && !this.session()?.canPlan) || (destination.page === 'partner' && !this.session()?.canApprove)) {
       const cases: Destination = { page: 'vorgaenge' };
       this.destination.set(cases);
       window.history.replaceState(null, '', this.urlFor(cases));
@@ -367,6 +379,7 @@ class Workbench {
 
   protected logout(): void {
     this.api.logout();
+    this.approvedCafe.set([]);
     this.session.set(null);
     this.worklist.set(null);
     this.listLoading.set(true);

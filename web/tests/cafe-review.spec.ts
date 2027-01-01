@@ -37,6 +37,8 @@ test('Café-Vorschlag bleibt für den Einkauf erhalten und lässt nur eine Entsc
     expect((await request.post(path+'/REJECTED',{headers:buyerAuth})).status()).toBe(409);
     expect((await request.put(path,{headers:buyerAuth,data:draft})).status()).toBe(403);
     await expect(card).toHaveCount(0);
+    await buyer.getByRole('button',{name:/Zustellung prüfen/}).click();
+    await expect(buyer.getByRole('region',{name:'Gastronomie-Zustellungen'})).toContainText(id.slice(0,8));
     await login(planner,'planner');
     await planner.getByRole('link',{name:'Vorgänge',exact:true}).click();
     await expect(planner.locator('sc-cafe-inbox details')).toContainText(id.slice(0,8));

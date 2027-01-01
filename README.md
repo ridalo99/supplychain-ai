@@ -2,9 +2,11 @@
 
 [![Build, API- und Browsertests](https://github.com/ridalo99/supplychain-ai/actions/workflows/verify.yml/badge.svg?branch=main)](https://github.com/ridalo99/supplychain-ai/actions/workflows/verify.yml)
 
-Eine lokale Beschaffungs-Demo: Die Disposition berechnet aus Absatz und Bestand einen Bestellvorschlag. Nur der Einkauf darf ihn freigeben. Die App überträgt die Bestellung dann an eine lokale ERP-Sandbox und speichert deren Referenz. Die Revision liest den Verlauf. Der Assistent erklärt vorhandene ERP-Fakten, kann aber keine Bestellung auslösen.
+Die lokale Demo bildet den Weg von der Absatzprognose bis zum Wareneingang ab. Die Disposition berechnet den Bestellbedarf. Der Einkauf pflegt Lieferanten, prüft Angebote und gibt Bestellungen frei. Eine ERP-Sandbox bestätigt die Übertragung. Das Lager bucht Lieferungen und die Revision prüft den Verlauf.
 
-[▶ 29-Sekunden-Demo (MP4)](docs/assets/supplychain-demo.mp4?raw=true) · [Lokal starten](#lokal-starten) · [Architektur](#architektur)
+Der optionale KI-Assistent erklärt die Mengenberechnung, vergleicht Angebote und beantwortet Rückfragen. Spring Boot berechnet die Mengen und kontrolliert die Freigabe. Der Assistent hat ausschließlich Lesezugriff.
+
+[▶ 29-Sekunden-Demo (MP4)](docs/assets/supplychain-demo.mp4?raw=true) · [Lokal starten](#lokal-starten) · [Architektur](#architektur) · [Portfolio und Projektstand](docs/portfolio.md)
 
 ## Demo
 
@@ -29,7 +31,10 @@ Die [Beschaffungsoberfläche](http://127.0.0.1:4200) läuft lokal auf Port 4200.
 |---|---|---|
 | `planner` | `local-planner-demo` | Absatzdaten importieren und Vorschläge berechnen |
 | `approver` | `local-approver-demo` | Vorschlag freigeben, begründet ablehnen oder Zustellung wiederholen |
+| `warehouse` | `local-warehouse-demo` | Wareneingänge buchen |
 | `auditor` | `local-auditor-demo` | Vorgänge, Audit und Ablehnungsgründe lesen |
+
+Unter **Standard-Demo-Zugangsdaten** füllt die Rollenwahl die öffentlichen Beispielwerte aus. Bei eigener Konfiguration das Passwort selbst eintragen.
 
 1. Als `planner` anmelden, **Demodaten laden** oder **Übungsdatei laden** wählen und den **Vorschlag berechnen**.
 2. Historischen Absatz, Testzeitraum und tägliche Prognose im Diagramm prüfen. Die Bestellrechnung zeigt, wie die prognostizierte Menge und der Bestand den Vorschlag bestimmen. Danach abmelden und als `approver` anmelden.
@@ -46,17 +51,49 @@ Bei Startproblemen hilft `docker compose --env-file .env.example logs -f web erp
 1. **Planung:** Angular schickt Absatzdaten an Spring Boot. Java ruft FastAPI für die Prognose auf und berechnet aus Prognose und Bestandsposition die Bestellmenge.
 2. **Entscheidung:** Java prüft die Rolle und schreibt Freigabe, Audit-Eintrag und Versandauftrag in einer PostgreSQL-Transaktion.
 3. **Versand:** Der Dispatcher sendet per REST an die lokale Partnersandbox. Wiederholungen verwenden dieselbe Bestell-ID, sodass die Sandbox dieselbe Referenz zurückliefert, statt eine zweite Bestellung anzulegen.
-4. **Erklärung:** Ollama kann optional einen Erklärungsschwerpunkt auswählen. Java formuliert die Antwort aus den ERP-Fakten. Der Assistent hat keine Schreibrechte für Bestellungen.
+4. **Erklärung:** Java liefert die ERP-Fakten. Bei Fragen zum Vorgang kann Ollama zusätzlich eine Einschätzung formulieren. Der Assistent hat keine Schreibrechte für Bestellungen.
 
 [Planung und Architekturdetails](docs/planung.md) · [Architekturentscheidungen](docs/adrs.md) · [Testprotokoll](docs/testprotokoll.md)
 
 ## Entscheidungsoptionen und Assistenz
 
-Die Ansicht **Letzte Vorgänge** filtert die letzten 25 Vorschläge nach Artikel, ID und Status. Einkauf kann einen offenen Vorschlag mit einem Pflichtgrund ablehnen. Revision sieht dieselbe Vorgangshistorie und den protokollierten Grund. Wer eine eigene `.env` verwendet, ergänzt `AUDITOR_PASSWORD`.
+Die Ansicht **Vorgänge** durchsucht alle Vorschläge nach Artikel, Vorgangs-ID, Lieferant oder ERP-Referenz und zeigt bis zu 25 Treffer pro Seite. Ein Statusfilter grenzt die Ergebnisse ein. Einkauf kann einen offenen Vorschlag mit einem Pflichtgrund ablehnen. Revision sieht dieselbe Vorgangshistorie und den protokollierten Grund. Wer eine eigene `.env` verwendet, ergänzt `AUDITOR_PASSWORD`.
 
 **KI-Assistent** oben im geöffneten Vorschlag lädt ERP-Fakten zur Bestellmenge, zum Bestand, zur Prognose und zu den Vergleichsangeboten. Für eine KI-gestützte Schwerpunktwahl kann ein lokal installiertes, toolfähiges Ollama-Modell mit `ERP_OLLAMA_MODEL` konfiguriert werden, zum Beispiel `qwen2.5:3b`. `ERP_OLLAMA_URL` steuert den Modell-Endpunkt. Compose verwendet standardmäßig `http://host.docker.internal:11434`. Das Modell wählt beim Tool-Aufruf optional einen von drei Erklärungsschwerpunkten. Java formuliert die Antwort aus den ERP-Fakten. Ohne Modell oder bei einer ungültigen Modellantwort nutzt Java die Standardreihenfolge.
 
-Das Modell kann ausschließlich das Werkzeug `get_proposal_facts` mit einem optionalen Erklärungsschwerpunkt aufrufen. Java bindet den Aufruf an den aktuell geöffneten Vorschlag. Es gibt keinen Tool-Zugriff auf Freigabe, Ablehnung, Versand oder fremde Vorgänge. Maßgeblich bleiben die sichtbaren ERP-Fakten und der gespeicherte Fachvorschlag. [Ollama Tool Calling](https://docs.ollama.com/capabilities/tool-calling)
+### Lieferanten und Zustellungen
+
+Unter **Lieferanten** kann der Einkauf Firmen und Kontaktdaten anlegen, bearbeiten und Konditionen pro Artikel hinterlegen. Die Preise sind Nettopreise in EUR. Änderungen an Konditionen gelten für den nächsten Abruf des Angebotsvergleichs. Eine Umbenennung aktualisiert den Bezugslieferanten im Artikelstamm. Bestehende Bestellungen bleiben unverändert. Offene Vorschläge mit einem umbenannten Bezugslieferanten müssen vor der Freigabe neu berechnet werden.
+
+**Vorgänge → Zustellung prüfen** zeigt fehlgeschlagene, freigegebene und bereits übertragene Industrie-Bestellungen. Freigegebene Gastronomie-Vorschläge werden separat als lokale Freigaben angezeigt. Es gibt keinen externen Versand für diese Vorschläge.
+
+### Optionaler Modellwechsel für die Beschaffungsprüfung
+
+Ohne Schlüssel bleibt die Auswertung lokal. Für [NVIDIA Nemotron Nano](https://build.nvidia.com/nvidia/nemotron-3-nano-30b-a3b) nur einen für den kostenlosen Testzugang eingerichteten Schlüssel verwenden. Vorher die Konditionen im eigenen Konto prüfen. Die Anwendung kann Kontingente und Abrechnung nicht überprüfen.
+
+Für Docker Compose den Schlüssel lokal als Umgebungsvariable `ERP_NVIDIA_FREE_KEY` bereitstellen und den ERP-Dienst neu erstellen. Keine Schlüssel in Git oder die Beispieldatei schreiben. Der Einkauf oder die Disposition kann dann vor Gesprächsbeginn die NVIDIA-Option aktivieren und **Bedarf und Angebote prüfen** wählen. Je Prüfung gehen bis zu drei Anfragen mit Frage, Verlauf, Bestandsdaten, Lieferantennamen und Angebotswerten an NVIDIA. Nur dafür freigegebene Daten verwenden. Normale Einzelfragen bleiben bei der lokalen Konfiguration.
+
+### Bedarf und Angebote prüfen
+
+Im Industrie-Vorschlag den **KI-Assistenten** öffnen und unter **Fragen zu diesem Vorgang** auf **Bedarf und Angebote prüfen** klicken. Eine eigene Frage ist optional, etwa „Was spricht trotz des günstigeren Preises gegen das Angebot?“.
+
+Zwei getrennte Anfragen an das gewählte Sprachmodell prüfen den Planungsstand und die Angebote. Die erste erhält Bestand, Bedarf und verfügbare Prognosefehler. Die zweite erhält bis zu drei rechtzeitige Angebote, sortiert nach Nettosumme, mit Lieferzeit und Überbestand. Die Differenz der beiden günstigsten Angebote bezieht sich auf die jeweiligen Bestellmengen. Verspätete Angebote gehen nur in die Anzahl ausgeschlossener Angebote ein.
+
+Eine dritte Anfrage führt die ERP-Fakten und verfügbare Fachhinweise zusammen. Die KI kann irren. Maßgeblich sind die separat angezeigten ERP-Werte. Fehlt das Modell, bleiben beide Datenbereiche sichtbar. Die Prüfung löst keine Bestellung aus.
+
+### Gesprächsverlauf
+
+Nach einer Antwort kannst du über **Nachfragen** auf den bisherigen Austausch Bezug nehmen. Die Beschaffungsprüfung bleibt für Rückfragen aktiv. **Neues Gespräch** löscht den Verlauf und beendet diesen Modus. Das Formular hält bis zu zehn Einträge im Arbeitsspeicher. Bei einem Wechsel des Vorgangs oder Neuladen der Seite beginnt ein neues Gespräch.
+
+Die Anwendung sendet höchstens drei vorherige Fragen mit jeweils bis zu 500 Zeichen der Antwort als Kontext zur Auswertung. Für die Richtliniensuche wird nur ein Hinweis auf die Suche übernommen. Die ERP-Daten werden pro Anfrage neu geladen. Die Konfiguration des Modell-Endpunkts gilt auch für den Gesprächskontext.
+
+### Fragen zu diesem Vorgang
+
+Bei laufendem Ollama und konfiguriertem `ERP_OLLAMA_MODEL` kann der Assistent ein Werkzeug für Bestellvorschlag, Wareneingang, Lieferverzug oder Richtlinien auswählen. Bei Bestellmengen, verfügbaren Wareneingängen und berechneten Szenarien erhält das Modell anschließend die Frage und die angezeigte ERP-Zusammenfassung. Diese zweite Anfrage hat keine Werkzeuge. Richtlinientexte bleiben unverändert. Für Lieferverzug die Tage im Szenarioformular bestätigen.
+
+Probiere „Warum reicht der Bestand nicht aus?“ oder „Welche Angaben fehlen für eine Entscheidung?“. Die KI-Einschätzung steht getrennt über den Fakten. Bei Ausfall, abgeschnittener Antwort oder zusätzlichen Ziffernwerten bleibt die ERP-Antwort erhalten. Die Zahlenprüfung erkennt keine vertauschten Werte oder falschen Schlussfolgerungen. Bei einem externen Modell-Endpunkt verlassen Frage und Zusammenfassung den Rechner.
+
+Im separaten Bereich **KI-Assistent** oben im Vorschlag kann das Modell ausschließlich das Werkzeug `get_proposal_facts` mit einem optionalen Erklärungsschwerpunkt aufrufen. Java bindet den Aufruf an den aktuell geöffneten Vorschlag. Es gibt keinen Tool-Zugriff auf Freigabe, Ablehnung, Versand oder fremde Vorgänge. Maßgeblich bleiben die sichtbaren ERP-Fakten und der gespeicherte Fachvorschlag. [Ollama Tool Calling](https://docs.ollama.com/capabilities/tool-calling)
 
 ## Forecast bewerten
 
@@ -81,7 +118,7 @@ Als Disposition **Beschaffungsbeispiel laden** und einen Vorschlag für die Küh
 | Offene Restmenge bis 30. November 2025 | −100 |
 | **Bestellmenge** | **168** |
 
-Ein späterer Zugang über 80 Stück wird erst außerhalb dieses Horizonts erwartet. Die Daten beziehen sich auf das historische Demoszenario und zählen fällige offene Restmengen als erwartete Zugänge. Bei Freigabe wird derselbe Artikel gesperrt und die Bestandsposition erneut geprüft. Neue Zusagen für denselben Horizont können einen älteren Vorschlag veralten lassen. Die genehmigte Menge bleibt als erwarteter Zugang erfasst, solange noch keine Quittierung per Wareneingang oder fachliche Klärung implementiert ist. Die einfache Bestellrechnung älterer Vorschläge bleibt abrufbar.
+Ein späterer Zugang über 80 Stück wird erst außerhalb dieses Horizonts erwartet. Die Daten beziehen sich auf das historische Demoszenario und zählen fällige offene Restmengen als erwartete Zugänge. Bei Freigabe wird derselbe Artikel gesperrt und die Bestandsposition erneut geprüft. Neue Zusagen für denselben Horizont können einen älteren Vorschlag veralten lassen. Nach der ERP-Quittung kann das Lager Teil- oder Volllieferungen buchen. Nur die Restmenge zählt danach als offener Zugang. Die einfache Bestellrechnung älterer Vorschläge bleibt abrufbar.
 
 ## Lieferanten vergleichen
 
@@ -90,6 +127,13 @@ Im **Beschaffungsbeispiel** erscheinen unter **Lieferantenvergleich** synthetisc
 Bei einem Bedarf von 168 Stück liegt Elbe Pumpenservice mit 2.024,40 EUR netto auf dem ersten Platz der rechtzeitigen Angebote. Baltik Versorgung hat den niedrigsten Preis, liegt mit zehn Tagen aber hinter dem Sieben-Tage-Horizont. Neckar Industriebedarf erreicht einen niedrigeren Stückpreis als Elbe, erfordert jedoch mindestens 200 Stück.
 
 Der lesende Endpunkt `GET /api/proposals/{uuid}/suppliers` stellt dieselben Fakten für berechtigte Demo-Rollen bereit. Die Anzeige dient dem Vergleich von Konditionen. Der gespeicherte Fachvorschlag verwendet seinen Bezugslieferanten. Für einen späteren agentischen Lieferantenwechsel braucht es eine neue Berechnung und eine erneute Freigabe mit den gewählten Konditionen.
+
+## Aktuelle Grenzen
+
+- Der Einkauf kann Angebote pflegen und vergleichen. Ein Lieferantenwechsel direkt aus dem Vergleich mit Neuberechnung und erneuter Freigabe ist offen.
+- Die Gastronomie speichert Entscheidungen lokal. Die ERP-Übertragung steht für Industrie-Vorschläge zur Verfügung.
+- Das Modell kann Zusammenhänge falsch deuten. Die Filter prüfen einzelne Zahlen und Formulierungen. Die fachliche Prüfung bleibt beim Einkauf.
+- Die Anwendung ist eine lokale Demo. Für den Produktivbetrieb fehlen unter anderem individuelle Identitäten, Geheimnisverwaltung und eine Betriebsfreigabe.
 
 ## Prüfungen
 
@@ -105,7 +149,7 @@ npm run test:e2e
 
 Der Beschaffungstest `python3 demo/procurement.py` benötigt eine frisch migrierte, getrennte Testdatenbank. Die parallele Freigabe in diesem Test legt einen erwarteten Zugang an.
 
-Der [GitHub-Actions-Workflow](.github/workflows/verify.yml) führt Build, JUnit, pytest, API, Browser und den Partner-Wiederanlauf aus, sobald das Repository auf GitHub eingerichtet ist. Der Wiederanlauf-Test ist separat reproduzierbar. Dazu den Stack mit `docker compose --env-file .env.example -p supplychain-recovery up --build -d` starten und anschließend im Projektordner `python3 demo/recovery.py --project supplychain-recovery` ausführen. Die Partnersandbox wird dabei kurz gestoppt.
+Der [GitHub-Actions-Workflow](.github/workflows/verify.yml) führt Build, JUnit, pytest, API, Browser und den Partner-Wiederanlauf bei Pushes und Pull Requests aus. Der Wiederanlauf-Test ist separat reproduzierbar. Dazu den Stack mit `docker compose --env-file .env.example -p supplychain-recovery up --build -d` starten und anschließend im Projektordner `python3 demo/recovery.py --project supplychain-recovery` ausführen. Die Partnersandbox wird dabei kurz gestoppt.
 
 Mit `docker compose --env-file .env.example down` beendest du den Standardstack. Die Named Volumes für PostgreSQL und die Partnersandbox erhalten die Demo-Daten.
 
@@ -116,6 +160,10 @@ Mit `docker compose --env-file .env.example down` beendest du den Standardstack.
 | Fehlgeschlagene Zustellung wieder aufnehmen | `POST /api/proposals/{uuid}/retry` | approver |
 | Begründete Ablehnung | `POST /api/proposals/{uuid}/rejection` | approver |
 | Erklärung | `POST /api/proposals/{uuid}/explanation` | planner, approver |
+| Vorgangsfragen und Beschaffungsprüfung | `POST /api/proposals/{uuid}/assistant` | planner, approver |
+| Lieferantenverzeichnis | `GET /api/suppliers` | approver |
+| Lieferant und Konditionen speichern | `PUT /api/suppliers/{uuid}` | approver |
+| Wareneingang buchen | `PUT /api/proposals/{uuid}/receipts/{receiptId}` | warehouse |
 | Freigabe | `POST /api/proposals/{uuid}/approval` | approver |
 | Status | `GET /api/proposals/{uuid}` | planner, approver, auditor |
 | Audit-Verlauf | `GET /api/proposals/{uuid}/audit` | planner, approver, auditor |

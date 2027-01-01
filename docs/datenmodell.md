@@ -1,5 +1,13 @@
 # Domänenmodell und Datenbankentwurf
 
+## Implementierter Lieferantenstamm
+
+[Migration V9](../erp/src/main/resources/db/migration/V9__supplier_directory.sql) übernimmt die vorhandenen Namen aus Artikeln und Angeboten in `supplier_directory`. Die UUID bleibt bei Umbenennung erhalten. Der Firmenname ist unabhängig von Groß- und Kleinschreibung eindeutig. E-Mail und Telefon sind optional. Die Versionsnummer verhindert das Überschreiben einer zwischenzeitlichen Änderung.
+
+Ein Lieferant kann je Artikel eine Kondition in `supplier_offer` hinterlegen. Eine Umbenennung aktualisiert Angebote und Artikelstamm in derselben Transaktion. Bestehende Vorschläge behalten ihren ursprünglichen Namen. Der Angebotsvergleich liest die aktuell gepflegten Konditionen.
+
+## Erweitertes Zielmodell
+
 Die SQL-Migration unter `erp/src/main/resources/db/migration/` setzt den Beschaffungskern um. Die folgenden Relationen spezifizieren die Erweiterungen und ihre Integritätsregeln. Bezeichner in dieser Spezifikation sind logische Tabellennamen.
 
 | Eigentümer | Relation und wichtigste Felder | Integrität |

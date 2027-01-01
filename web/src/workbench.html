@@ -31,6 +31,10 @@
          (click)="follow($event, { page: 'lager' })"><span class="nav-glyph" aria-hidden="true">▱</span><span class="nav-full">Lager &amp; Bestände</span><span class="nav-short">Lager</span></a>
       <a [href]="urlFor({ page: 'wissen' })" [attr.aria-current]="page() === 'wissen' ? 'page' : null" aria-label="Einkaufswissen"
          (click)="follow($event, { page: 'wissen' })"><span class="nav-glyph" aria-hidden="true">◇</span><span class="nav-full">Einkaufswissen</span><span class="nav-short">Wissen</span></a>
+      @if (session()?.canApprove) {
+        <a [href]="urlFor({ page: 'partner' })" [attr.aria-current]="page() === 'partner' ? 'page' : null"
+           (click)="follow($event, { page: 'partner' })"><span class="nav-glyph" aria-hidden="true">⇄</span>Lieferanten</a>
+      }
     </nav>
     <span class="workspace-environment"><span aria-hidden="true"></span>Demo-Umgebung</span>
   </aside>
@@ -48,6 +52,7 @@
           @switch (page()) {
             @case ('vorgaenge') { Vorgänge }
             @case ('import') { Absatzimport }
+            @case ('partner') { Lieferanten }
             @case ('wissen') { Einkaufswissen }
             @case ('lager') { Lager &amp; Bestände }
             @case ('vorgang') { Bestellvorschlag }
@@ -82,7 +87,7 @@
         <input id="username" required name="username" autocomplete="username" [(ngModel)]="username">
         <label for="password">Passwort</label>
         <input #loginPassword id="password" type="password" required name="password" autocomplete="current-password" [(ngModel)]="password">
-        <button type="submit" [disabled]="busy() || !username || !password">Anmelden</button>
+        <button type="submit" [disabled]="busy() || !username || !password">{{ busy() ? 'Anmeldung läuft …' : 'Anmelden' }}</button>
       </form>
       @if (guide()) {
         <p class="muted">{{ username === 'warehouse' ? 'Melde dich als Lager an, um die Lieferung zu erfassen.' :
@@ -91,6 +96,7 @@
       }
       <details class="file-options demo-credentials">
         <summary>Standard-Demo-Zugangsdaten</summary>
+        <p>Für die lokale Demo mit der Beispielkonfiguration. Wähle eine Rolle, um beide Felder auszufüllen.</p>
         @for (account of [
           { role: 'Disposition', user: 'planner' },
           { role: 'Einkauf', user: 'approver' },
@@ -98,8 +104,8 @@
           { role: 'Revision', user: 'auditor' }
         ]; track account.user) {
           <div class="demo-account">
-            <button type="button" class="secondary" (click)="username = account.user; loginPassword.focus()">{{ account.role }}</button>
-            <p><code>{{ account.user }}</code><br>Passwort aus deiner lokalen Konfiguration verwenden.</p>
+            <button type="button" class="secondary" (click)="username = account.user; password = 'local-' + account.user + '-demo'; loginPassword.focus()">{{ account.role }}</button>
+            <p><code>{{ account.user }}</code><br><code>local-{{ account.user }}-demo</code></p>
           </div>
         }
       </details>
@@ -197,6 +203,8 @@
           <button type="button" [disabled]="busy() || !batch()" (click)="create()">Vorschlag berechnen</button>
         }
       </section>
+    } @else if (page() === 'partner' && session()?.canApprove) {
+      <sc-directory [api]="api" />
     } @else if (page() === 'wissen') {
       @if (session()?.canApprove) {
         <p class="feedback">Hier findest du Richtlinien. <a [href]="urlFor({ page: 'vorgaenge' })" (click)="follow($event, { page: 'vorgaenge' })">Offene Gastronomie-Vorschläge prüfen</a></p>
@@ -209,7 +217,7 @@
                     (openProposal)="open($event.event, $event.id, $event.receipt)" />
     } @else if (page() === 'vorgaenge') {
       @if (session()?.canPlan || session()?.canApprove) {
-        <sc-cafe-inbox [api]="api" [approval]="!!session()?.canApprove" [version]="cafeVersion()" />
+        <sc-cafe-inbox (approved)="approvedCafe.set($event)" [api]="api" [approval]="!!session()?.canApprove" [version]="cafeVersion()" />
         <h2>Industrie · Vorgänge</h2>
       }
       @if ((session()?.canApprove || session()?.canReceive) && worklist()) {
@@ -226,12 +234,22 @@
           </div>
         </section>
       }
+      @if (queue() === 'delivery' && cafeDeliveries().length) {
+        <section class="panel" aria-label="Gastronomie-Zustellungen">
+          <h2>Gastronomie · Freigegeben</h2>
+          <p>Nur lokal freigegeben. Für Gastronomie ist kein ERP-Versand eingerichtet.</p>
+          @for (entry of cafeDeliveries(); track entry.id) {
+            <p><strong>Filiale {{ entry.payload.location === 'Sued' ? 'Süd' : 'Nord' }}</strong>
+              · {{entry.payload.day}} · {{entry.id.slice(0,8)}} · Freigabe durch {{entry.decided_by}}</p>
+          }
+        </section>
+      }
       <section class="panel cases" aria-labelledby="cases-title">
         <div class="order-head">
           <h2 id="cases-title">
             @switch (queue()) {
               @case ('approval') { Vorschläge zur Freigabe }
-              @case ('delivery') { Fehlgeschlagene Zustellungen }
+              @case ('delivery') { ERP-Zustellungen }
               @case ('receiving') { Offene Wareneingänge }
               @default { Vorgangsliste }
             }
@@ -241,6 +259,9 @@
                (click)="follow($event, { page: 'import' })">Neuer Vorschlag</a>
           }
         </div>
+        @if (queue() === 'delivery') {
+          <p class="muted">Fehlgeschlagene und laufende Übertragungen stehen zuerst. Bei übertragenen Bestellungen findest du die ERP-Referenz im Vorgang.</p>
+        }
         <div class="case-filters">
           <div>
             <label for="case-search">Vorgänge suchen</label>
@@ -527,7 +548,7 @@
                 } @else if (decisionPolicyUnavailable()) {
                   <p class="muted">Der Richtlinienauszug konnte nicht geladen werden.</p>
                 }
-                <sc-proposal-questions [api]="api" [orderId]="order.id" [received]="order.status === 'SENT'"
+                <sc-proposal-questions [nemotronAvailable]="!!session()?.nemotronAvailable" [api]="api" [orderId]="order.id" [received]="order.status === 'SENT'"
                     [scenarioAvailable]="order.status === 'PROPOSED' && order.quantity > 0"
                     [receiptHref]="detailLink(order.id, 'uebersicht', true)"
                     [forecastHref]="detailLink(order.id, 'prognose')"

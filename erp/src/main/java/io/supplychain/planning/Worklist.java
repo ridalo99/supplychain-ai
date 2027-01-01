@@ -26,7 +26,7 @@ class Worklist {
           and (:status = '' or p.status = :status)
           and case :queue
             when 'APPROVAL' then p.status = 'PROPOSED' and p.quantity > 0
-            when 'DELIVERY' then p.status = 'FAILED'
+            when 'DELIVERY' then p.status in ('APPROVED','FAILED','SENT')
             when 'RECEIVING' then %s
             else true
           end
@@ -49,7 +49,7 @@ class Worklist {
     public Result find(Queue queue, Status status, String search, int requestedPage) {
         var counts = db.sql("""
             select count(*) as total, count(*) filter (where p.status = 'PROPOSED' and p.quantity > 0) as approval,
-                   count(*) filter (where p.status = 'FAILED') as delivery,
+                   count(*) filter (where p.status in ('APPROVED','FAILED','SENT')) as delivery,
                    count(*) filter (where %s) as receiving
             """.formatted(OPEN_RECEIPT) + FROM)
             .query((row, index) -> new Counts(row.getLong(1), row.getLong(2), row.getLong(3), row.getLong(4))).single();
@@ -62,7 +62,9 @@ class Worklist {
             select p.id, p.sku, p.supplier, p.status, p.quantity, p.external_reference,
                    inbound.ordered_quantity - inbound.received_quantity as remaining, inbound.expected_on
             """ + FROM + MATCH + """
-            order by case when :queue = 'RECEIVING' then inbound.expected_on end, i.created_at desc, p.id
+            order by case when :queue = 'DELIVERY' then
+                case p.status when 'FAILED' then 0 when 'APPROVED' then 1 else 2 end end,
+                case when :queue = 'RECEIVING' then inbound.expected_on end, i.created_at desc, p.id
             limit :limit offset :offset
             """).params(parameters).param("limit", PAGE_SIZE).param("offset", (page - 1) * PAGE_SIZE)
             .query((row, index) -> new Entry(row.getObject(1, UUID.class), row.getString(2), row.getString(3),
