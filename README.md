@@ -8,11 +8,13 @@ An independent full-stack portfolio project that connects demand forecasting, pr
 
 [Quick start](#quick-start) · [Architecture](docs/architecture.md) · [API](docs/api.md) · [Engineering decisions](docs/technical-decisions.md) · [ML benchmarks](docs/ml-benchmarks.md) · [German user guide](README.de.md)
 
-![Existing local demo showing the forecast and replenishment calculation](docs/assets/prognose-demo.png)
+## Product walkthrough
 
-[Watch the recorded 29-second procurement demo](docs/assets/supplychain-demo.mp4?raw=true) (earlier interface; synthetic data, deterministic explanation and local partner sandbox).
+[![Current procurement dashboard and risk overview](docs/assets/current-demo/07-dashboard.png)](docs/demo-gallery.md)
 
-[Reproduce the current screenshot gallery and browser recording](docs/demo-guide.md) using the isolated local stack or the **Capture authentic portfolio media** GitHub Actions workflow. New media is linked here once the capture run is verified.
+[**Watch the new 27-second product walkthrough (MP4)**](docs/assets/current-demo/portfolio-walkthrough.mp4?raw=true) · [13 authentic screenshots](docs/demo-gallery.md) · [Reproduce the capture](docs/demo-guide.md)
+
+Captured from the running application in [GitHub Actions](https://github.com/ridalo99/supplychain-ai/actions/runs/53243607822) with synthetic data. The assistant uses its deterministic ERP-data fallback (`ERP-Daten · Direktabfrage`) in this recording; optional model-backed inference has separate evidence. All order transfers in the recording use the local partner simulator, not a production ERP.
 
 ## What the platform does
 
@@ -116,7 +118,7 @@ The inventory acceptance and recovery tests need isolated, freshly migrated test
 mvn -B -f erp/pom.xml -Ppostgres-it clean verify
 ```
 
-[JaCoCo coverage guide](docs/java-coverage.md): Java line and branch coverage is generated under `erp/target/site/jacoco/`; CI uploads it as `java-jacoco-report`. Coverage percentages are only reported after a completed report, not inferred from passing tests.
+[JaCoCo coverage guide](docs/java-coverage.md): Java line and branch coverage is generated under `erp/target/site/jacoco/`; CI uploads it as `java-jacoco-report`. The first measured baseline is documented in that guide (44.78% line coverage and 34.83% branch coverage from a successful Java CI run). These figures are a starting point for further testing, not a quality threshold.
 
 ### Forecasting methodology
 

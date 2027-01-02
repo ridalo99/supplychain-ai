@@ -40,6 +40,8 @@ uses no third-party imagery. If the run fails, no new gallery is published.
 
 ## Evidence produced
 
+The [published current gallery](demo-gallery.md) was generated successfully in [run 53243607822](https://github.com/ridalo99/supplychain-ai/actions/runs/53243607822). The checked-in MP4 is a compressed, silent transcode of the original WebM capture.
+
 | Image | Real demonstrated functionality |
 |---|---|
 | 00-pos-validation.png | Synthetic POS validation, duplicate detection and rejected lines |

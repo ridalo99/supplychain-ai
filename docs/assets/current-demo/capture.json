@@ -1,0 +1,62 @@
+{
+  "sourceCommit": "173179f107efda0772a871185ed6631e9ca3e62d",
+  "capturedAt": "2027-01-02T03:45:02.459Z",
+  "syntheticData": true,
+  "transport": "local partner simulator",
+  "assistantMode": "ERP-Daten · Direktabfrage",
+  "screenshots": [
+    {
+      "file": "00-pos-validation.png",
+      "description": "Synthetic point-of-sale data validation, duplicates and rejected rows."
+    },
+    {
+      "file": "00-ingredient-planning.png",
+      "description": "Café ingredient quantities calculated from synthetic sales and recipe data."
+    },
+    {
+      "file": "01-sales-import.png",
+      "description": "Bundled synthetic industry sales data, imported as the planning user."
+    },
+    {
+      "file": "02-purchase-proposal.png",
+      "description": "Actual backend-calculated purchase quantity and approval basis."
+    },
+    {
+      "file": "03-forecast.png",
+      "description": "Forecast model comparison, holdout error and order calculation."
+    },
+    {
+      "file": "04-human-approval.png",
+      "description": "Separate human approval gate under the purchasing role."
+    },
+    {
+      "file": "05-sandbox-receipt.png",
+      "description": "Confirmed receipt from the local partner simulator, not production ERPNext."
+    },
+    {
+      "file": "06-audit.png",
+      "description": "Audit trail records approval and receipt."
+    },
+    {
+      "file": "07-dashboard.png",
+      "description": "Live synthetic purchasing and inventory dashboard."
+    },
+    {
+      "file": "08-ai-assistant.png",
+      "description": "Contextual assistant; answer mode is displayed by the application."
+    },
+    {
+      "file": "09-inventory.png",
+      "description": "Real synthetic warehouse stock records."
+    },
+    {
+      "file": "10-policy-sources.png",
+      "description": "Role-filtered policy search, displaying the selected source and version."
+    },
+    {
+      "file": "11-suppliers.png",
+      "description": "Supplier management in the purchasing workspace."
+    }
+  ],
+  "video": "portfolio-walkthrough.webm"
+}
