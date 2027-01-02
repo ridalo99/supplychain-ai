@@ -110,6 +110,10 @@ test('Pizzeria erkennt Pizzaartikel und berechnet Mehl, Käse und Sauce', async(
     await expect(card.locator('.lines > div')).toHaveCount(6);
     await card.getByRole('button',{name:'Gastronomie-Vorschlag freigeben'}).click();
     await expect(card).toHaveCount(0);
+    const closed=buyer.locator('sc-cafe-inbox details').filter({hasText:id.slice(0,8)});
+    await expect(closed.getByText('Bestellliste für Pizzeria Nord')).toBeVisible();
+    await closed.getByText('Bestellung prüfen').click();
+    await expect(closed).toContainText('Mehl: Bedarf 3750 g',{timeout:22000});
   } finally { await buyer.close(); }
   await page.setViewportSize({width:375,height:800});
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);

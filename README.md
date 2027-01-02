@@ -69,7 +69,7 @@ Unter **Lieferanten** kann der Einkauf Firmen und Kontaktdaten anlegen, bearbeit
 
 ### Optionaler Modellwechsel für die Beschaffungsprüfung
 
-Ohne Schlüssel bleibt die Auswertung lokal. Für [NVIDIA Nemotron Nano](https://build.nvidia.com/nvidia/nemotron-3-nano-30b-a3b) nur einen für den kostenlosen Testzugang eingerichteten Schlüssel verwenden. Vorher die Konditionen im eigenen Konto prüfen. Die Anwendung kann Kontingente und Abrechnung nicht überprüfen.
+Ohne Schlüssel bleibt die Auswertung lokal. Für [NVIDIA Nemotron 3.5 Lightning](https://build.nvidia.com/nvidia/nemotron-3.5-lightning-30b-a3b) nur einen für den kostenlosen Testzugang eingerichteten Schlüssel verwenden. Vorher die Konditionen im eigenen Konto prüfen. Die Anwendung kann Kontingente und Abrechnung nicht überprüfen.
 
 Für Docker Compose den Schlüssel lokal als Umgebungsvariable `ERP_NVIDIA_FREE_KEY` bereitstellen und den ERP-Dienst neu erstellen. Keine Schlüssel in Git oder die Beispieldatei schreiben. Der Einkauf oder die Disposition kann dann vor Gesprächsbeginn die NVIDIA-Option aktivieren und **Bedarf und Angebote prüfen** wählen. Je Prüfung gehen bis zu drei Anfragen mit Frage, Verlauf, Bestandsdaten, Lieferantennamen und Angebotswerten an NVIDIA. Nur dafür freigegebene Daten verwenden. Normale Einzelfragen bleiben bei der lokalen Konfiguration.
 
@@ -197,3 +197,15 @@ Der Absatzimport unterstützt Café und Pizzeria. Pizza-Verkäufe werden über h
 
 - [Pizzeria-CSV ausprobieren](demo/pizzeria-verkaeufe.csv)
 - [Berechnung, Rezepte und eigene Übung](docs/gastronomie-zutaten.md)
+
+### Seitenübergreifender KI-Chat
+
+Nach der Anmeldung öffnet „KI-Chat“ die allgemeine Hilfe. Der Chat bleibt beim Wechsel des Arbeitsbereichs erhalten. Er kennt Rolle und Seitenhilfe. Der Chat liest Lagerbestände für alle Rollen, eingereichte Zutatenbedarfe und offene Industrie-Vorschläge für Einkauf und Disposition sowie Angebotsvergleiche für den Einkauf. Die Auswahl der Abfrage erfolgt über Schlüsselwörter. Die optionale KI-Einschätzung steht getrennt von den ERP-Daten. Der Assistent im einzelnen Vorgang hat zusätzlich Zugriff auf die jeweiligen Bestelldaten. Beide arbeiten lesend.
+
+Der allgemeine Chat hält bis zu 30 Gesprächspaare im Arbeitsspeicher der Seite und nutzt die letzten drei als Kontext. Abmeldung, Neuladen oder „Chat löschen“ entfernen den Verlauf. NVIDIA ist optional und erhält bei Aktivierung die Frage, je nach Frage den Gesprächskontext, die rollenbezogene Seitenhilfe oder die abgerufenen ERP-Daten einschließlich Preisen und Beständen. Bei fehlender Modellantwort erscheint eine als solche gekennzeichnete Seitenhilfe.
+
+### Lieferanten und ERPNext
+
+Im Einkauf öffnet der KI-Chat die Lieferantensuche. Die lokale Vorauswahl verlinkt auf Anbieter-Websites. Eine separate Google-Suche verwendet Produkt und optional Ort. „Als Lieferant vorbereiten“ öffnet ein Formular zur Prüfung. Es werden keine Preise abgerufen und keine Anfragen versendet.
+
+Für Café und Pizzeria unterstützt die [ERPNext-Anbindung](docs/erpnext-integration.md) die manuelle Übergabe freigegebener Fehlmengen als Entwurf. Die Industrie überträgt neue Freigaben automatisch an den eingestellten Adapter.

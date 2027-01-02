@@ -23,7 +23,7 @@ import org.springframework.web.client.RestClientResponseException;
 
 @Component
 @ConditionalOnProperty(name = "supplychain.erp.provider", havingValue = "erpnext")
-class ErpNextGateway implements OrderGateway {
+public class ErpNextGateway implements OrderGateway {
     private static final String RESOURCE = "/api/resource/Purchase Order";
     private static final String REFERENCE_FIELD = "custom_supplychain_id";
     private final RestClient client;
@@ -54,27 +54,38 @@ class ErpNextGateway implements OrderGateway {
     public String send(Delivery.Order order) {
         String item = mapped(items, order.sku());
         String supplier = mapped(suppliers, order.supplier());
-        JsonNode existing = find(order);
+        return submit(order.id(), supplier, java.util.List.of(new Line(item, order.quantity(), null)));
+    }
+
+    public record Line(String item, int quantity, String unit) {}
+
+    public String food(java.util.UUID id, java.util.List<Line> lines) {
+        return submit(id, mapped(suppliers, "gastronomy"), lines.stream()
+            .map(l -> new Line(mapped(items,l.item()),l.quantity(),l.unit())).toList());
+    }
+
+    private String submit(java.util.UUID id, String supplier, java.util.List<Line> expected) {
+        JsonNode existing = find(id);
         if (existing != null) {
-            return verify(existing, order, item, supplier);
+            return verify(existing, id, expected, supplier);
         }
 
         LocalDate today = LocalDate.now(ZoneOffset.UTC);
         Map<String, Object> draft = Map.of(
             "docstatus", 0, "company", company, "supplier", supplier,
             "transaction_date", today.toString(), "schedule_date", today.plusDays(7).toString(),
-            REFERENCE_FIELD, order.id().toString(),
-            "items", new Object[]{Map.of("item_code", item, "qty", order.quantity(),
-                                        "schedule_date", today.plusDays(7).toString())});
+            REFERENCE_FIELD, id.toString(),
+            "items", expected.stream().map(l -> Map.of("item_code", l.item(), "qty", l.quantity(),
+                                        "schedule_date", today.plusDays(7).toString())).toList());
         JsonNode response;
         try {
             response = client.post().uri(RESOURCE).contentType(MediaType.APPLICATION_JSON)
                 .body(draft).retrieve().body(JsonNode.class);
         } catch (RestClientException failure) {
             // A timeout can follow a successful insert. Resolve the stable ID before retrying.
-            existing = find(order);
+            existing = find(id);
             if (existing != null) {
-                return verify(existing, order, item, supplier);
+                return verify(existing, id, expected, supplier);
             }
             throw failure;
         }
@@ -83,12 +94,12 @@ class ErpNextGateway implements OrderGateway {
         if (name.isBlank()) {
             throw new RestClientException("ERPNext returned no document name");
         }
-        return verify(read(name), order, item, supplier);
+        return verify(read(name), id, expected, supplier);
     }
 
-    private JsonNode find(Delivery.Order order) {
+    private JsonNode find(java.util.UUID id) {
         String filters = json.valueToTree(new Object[][]{
-            {REFERENCE_FIELD, "=", order.id().toString()}
+            {REFERENCE_FIELD, "=", id.toString()}
         }).toString();
         JsonNode response = client.get().uri(builder -> builder.path(RESOURCE)
             .queryParam("filters", "{filters}").queryParam("fields", "[\"name\"]")
@@ -123,18 +134,23 @@ class ErpNextGateway implements OrderGateway {
         return response.get("data");
     }
 
-    private String verify(JsonNode draft, Delivery.Order order, String item, String supplier) {
+    private String verify(JsonNode draft, java.util.UUID id, java.util.List<Line> expected, String supplier) {
         JsonNode lines = draft.path("items");
-        if (!draft.path(REFERENCE_FIELD).asText().equals(order.id().toString())
+        if (!draft.path(REFERENCE_FIELD).asText().equals(id.toString())
                 || !draft.path("company").asText().equals(company)
                 || !draft.path("supplier").asText().equals(supplier)
                 || !draft.path("docstatus").isIntegralNumber() || draft.path("docstatus").intValue() != 0
-                || !lines.isArray() || lines.size() != 1
-                || !lines.get(0).path("item_code").asText().equals(item)
-                || !lines.get(0).path("qty").isNumber()
-                || lines.get(0).path("qty").decimalValue().compareTo(BigDecimal.valueOf(order.quantity())) != 0
+                || !lines.isArray() || lines.size() != expected.size()
                 || draft.path("name").asText().isBlank()) {
             throw conflict();
+        }
+        for(int i=0;i<expected.size();i++) {
+            var line=lines.get(i);
+            var wanted=expected.get(i);
+            if(!line.path("item_code").asText().equals(wanted.item())
+                || !line.path("qty").isNumber()
+                || line.path("qty").decimalValue().compareTo(BigDecimal.valueOf(wanted.quantity()))!=0
+                || (wanted.unit()!=null && !wanted.unit().equals(line.path("uom").asText()))) throw conflict();
         }
         return draft.path("name").asText();
     }

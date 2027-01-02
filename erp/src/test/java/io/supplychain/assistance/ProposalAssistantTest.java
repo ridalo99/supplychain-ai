@@ -8,6 +8,14 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ProposalAssistantTest {
+    @Test
+    void supplierSearchHandlesMissingLettersAndKeepsPolicyQuestionsSeparate() {
+        assertTrue(ProposalAssistant.supplierSearch("wo finde ich am besten eferanten"));
+        assertTrue(ProposalAssistant.supplierSearch("Wie kann ich Lieferanten anlegen?"));
+        assertFalse(ProposalAssistant.supplierSearch("Wo finde ich die Richtlinie für Lieferanten?"));
+        assertFalse(ProposalAssistant.supplierSearch("Welcher Lieferant ist am günstigsten?"));
+    }
+
     private final ObjectMapper json = new ObjectMapper();
 
     @Test

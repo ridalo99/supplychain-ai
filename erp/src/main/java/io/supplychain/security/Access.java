@@ -39,11 +39,12 @@ class Access {
             .authorizeHttpRequests(rules -> rules
                 .requestMatchers("/api/suppliers", "/api/suppliers/*").hasRole("APPROVER")
                 .requestMatchers(HttpMethod.PUT, "/api/cafe-reviews/*").hasRole("PLANNER")
+                .requestMatchers(HttpMethod.POST, "/api/cafe-reviews/*/assistant").hasAnyRole("PLANNER","APPROVER")
                 .requestMatchers(HttpMethod.POST, "/api/cafe-reviews/*/*").hasRole("APPROVER")
                 .requestMatchers(HttpMethod.GET, "/api/cafe-reviews").hasAnyRole("PLANNER","APPROVER")
                 .requestMatchers(HttpMethod.POST, "/api/proposals/*/approval", "/api/proposals/*/retry", "/api/proposals/*/rejection").hasRole("APPROVER")
                 .requestMatchers(HttpMethod.POST, "/api/proposals/*/explanation", "/api/proposals/*/assistant").hasAnyRole("PLANNER", "APPROVER")
-                .requestMatchers(HttpMethod.POST, "/api/policies/questions").hasAnyRole("PLANNER", "APPROVER", "WAREHOUSE", "AUDITOR")
+                .requestMatchers(HttpMethod.POST, "/api/policies/questions", "/api/guide").hasAnyRole("PLANNER", "APPROVER", "WAREHOUSE", "AUDITOR")
                 .requestMatchers(HttpMethod.PUT, "/api/proposals/*/receipts/*",
                     "/api/proposals/*/receipts/*/corrections/*").hasRole("WAREHOUSE")
                 .requestMatchers(HttpMethod.PUT, "/api/imports/*", "/api/proposals/*").hasRole("PLANNER")

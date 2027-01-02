@@ -335,12 +335,19 @@ class ProposalApi {
     @PostMapping("/{id}/assistant")
     ProposalAssistant.Reply ask(@PathVariable UUID id, @Valid @RequestBody AssistantQuestion input, Authentication user, @RequestParam(defaultValue = "false") boolean nemotron) {
         var proposal = planning.read(id);
+        boolean purchasing = user.getAuthorities().stream().anyMatch(role -> role.getAuthority().equals("ROLE_APPROVER"));
+        if (input.delayDays() == null && ProposalAssistant.supplierSearch(input.question())) {
+            var best = planning.suppliers(id).offers().stream().filter(SupplierOffers.Offer::withinHorizon).findFirst();
+            String comparison = best.map(o -> "Günstigstes rechtzeitiges Angebot für " + proposal.sku()
+                + ": " + o.supplier() + " (" + o.netTotal().toPlainString() + " EUR netto für " + o.orderQuantity() + " Stück).")
+                .orElse("Bezugslieferant für " + proposal.sku() + ": " + proposal.supplier() + ". Kein rechtzeitiges Vergleichsangebot hinterlegt.");
+            return ProposalAssistant.supplierHelp(purchasing, false, comparison);
+        }
         if (input.review() && input.delayDays() == null) {
             return assistant.review(input.contextualQuestion(), facts(proposal), proposal.forecast(), nemotron);
         }
         var selection = input.delayDays() == null ? assistant.select(input.question().strip())
             : assistant.selectDelay(input.delayDays());
-        boolean purchasing = user.getAuthorities().stream().anyMatch(role -> role.getAuthority().equals("ROLE_APPROVER"));
         var result = switch (selection.tool()) {
             case RECEIVING -> {
                 if (!proposal.status().equals("SENT")) {

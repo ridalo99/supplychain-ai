@@ -1,3 +1,4 @@
+import {GuideChat} from "./guide-chat";
 import { SupplierDirectory } from './supplier-directory';
 import { CafeInbox } from './cafe-inbox';
 import { PosPreview } from './pos-preview';
@@ -26,7 +27,7 @@ const QUEUE_LABELS: Record<Queue, string> = {
 
 @Component({
   selector: 'sc-workbench',
-  imports: [SupplierDirectory, CafeInbox, PosPreview, CurrencyPipe, DatePipe, DecimalPipe, PercentPipe, FormsModule, ForecastChart, PolicySearch, Receiving, ProposalQuestions, Inventory],
+  imports: [GuideChat, SupplierDirectory, CafeInbox, PosPreview, CurrencyPipe, DatePipe, DecimalPipe, PercentPipe, FormsModule, ForecastChart, PolicySearch, Receiving, ProposalQuestions, Inventory],
   templateUrl: './workbench.html',
   host: {
     '(window:popstate)': 'restoreLocation()',
@@ -67,9 +68,6 @@ class Workbench {
   protected readonly savedViews = signal<SavedView[]>([]);
   protected viewName = '';
   protected readonly approvedCafe = signal<CafeReview[]>([]);
-  protected readonly cafeDeliveries = computed(() => this.approvedCafe().filter(r =>
-    (r.id + ' ' + r.payload.location + ' ' + (r.payload.location === 'Sued' ? 'Süd' : '') + ' ' + r.payload.day)
-      .toLowerCase().includes(this.search().trim().toLowerCase())));
   protected readonly queues = computed(() => (Object.keys(QUEUE_LABELS) as Queue[])
     .filter(key => this.canUseQueue(key)).map(key => ({
       key, label: QUEUE_LABELS[key], count: (this.worklist()?.counts[key] ?? 0) + (key === 'delivery' ? this.approvedCafe().length : 0),
@@ -562,6 +560,7 @@ class Workbench {
     dialog.close();
     void this.run(async () => {
       await this.api.approve(id);
+      this.changeQueue('delivery');
       await this.details(id);
       this.invalidateWorklist();
       this.note.set('Freigabe erfasst. Den aktuellen Stand findest du unter ERP-Zustellung.');

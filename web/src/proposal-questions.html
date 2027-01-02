@@ -1,5 +1,5 @@
-<section class="proposal-questions" aria-labelledby="questions-title">
-  <h3 id="questions-title">Fragen zu diesem Vorgang</h3>
+<section class="proposal-questions" [attr.aria-labelledby]="'questions-title-'+orderId()">
+  <h3 [id]="'questions-title-'+orderId()">Fragen zu diesem Vorgang</h3>
   @if (history().length) {
     <div class="policy-actions">
       <details class="file-options">
@@ -17,23 +17,31 @@
   }
   @if (nemotronAvailable()) {
     <label><input type="checkbox" [disabled]="busy() || history().length > 0" [(ngModel)]="cloud">
-      NVIDIA Nemotron für „Bedarf und Angebote prüfen“ verwenden</label>
+      {{ food() ? 'NVIDIA Nemotron für Zutatenfragen verwenden' : 'NVIDIA Nemotron für „Bedarf und Angebote prüfen“ verwenden' }}</label>
     <p class="muted">Bei Auswahl gehen Frage, Gesprächskontext und Beschaffungsdaten an NVIDIA. Nur mit freiem Testkontingent und freigegebenen Daten nutzen. Modellwechsel über „Neues Gespräch“.</p>
   } @else {
     <p class="muted">Lokale Auswertung · NVIDIA Nemotron ist nicht eingerichtet.</p>
   }
   <form (ngSubmit)="ask()">
-    <label for="proposal-question">Deine Frage</label>
-    <input id="proposal-question" name="question" maxlength="300" [disabled]="busy()" [(ngModel)]="question">
+    <label [for]="'proposal-question-'+orderId()">Deine Frage</label>
+    <input [id]="'proposal-question-'+orderId()" name="question" maxlength="300" [disabled]="busy()" [(ngModel)]="question">
     <div class="policy-actions">
       <button type="submit" [disabled]="busy() || !question.trim()">{{ history().length ? 'Nachfragen' : 'Frage stellen' }}</button>
-      <button type="button" class="secondary" [disabled]="busy()" (click)="review()">Bedarf und Angebote prüfen</button>
+      @if (approvedFood()) {
+        <button type="button" class="secondary" [disabled]="busy()" (click)="ask('Prüfe die freigegebene Bestellung. Welche Mengen muss ich beim Lieferanten bestellen und bei Anlieferung kontrollieren?')">Bestellung prüfen</button>
+      }
+      @if (food()) {
+        <button type="button" class="secondary" [disabled]="busy()" (click)="ask('Welche Zutaten fehlen und wie viel muss ich nachbestellen?')">Zutatenbedarf erklären</button>
+        <button type="button" class="secondary" [disabled]="busy()" (click)="ask('Wo finde ich Lieferanten für diese Zutaten?')">Lieferanten finden</button>
+      } @else {
+        <button type="button" class="secondary" [disabled]="busy()" (click)="review()">Bedarf und Angebote prüfen</button>
       @if (received()) {
         <button type="button" class="secondary" [disabled]="busy()"
                 (click)="ask('Wie viele Stück sind beim Wareneingang noch offen?')">Was ist noch offen?</button>
       } @else {
         <button type="button" class="secondary" [disabled]="busy()"
                 (click)="ask('Warum wurde diese Bestellmenge vorgeschlagen?')">Bestellmenge erklären</button>
+      }
       }
     </div>
   </form>
@@ -77,7 +85,7 @@
       } @else {
         <p class="muted">{{ result.mode === 'model' ? 'KI-gestützte Werkzeugauswahl' : 'Antwort aus ERP-Daten' }}</p>
       }
-      @if (!result.findings?.length) { <p>{{ result.message }}</p> }
+      @if (!result.findings?.length) { <p style="white-space:pre-line">{{ result.message }}</p> }
       @if (result.scenario; as scenario) {
         <dl class="facts scenario-facts">
           <div><dt>Planungshorizont bis</dt><dd>{{ scenario.horizonEnd | date:'dd.MM.yyyy' }}</dd></div>
@@ -102,6 +110,9 @@
         } @else {
           <p>{{ source.title }} · {{ source.document }} · Version {{ source.version }} · Abschnitt {{ source.section }}</p>
         }
+      }
+      @if (result.destination === 'directory') {
+        <a href="?ansicht=partner" (click)="openDirectory.emit($event)">Lieferantenverzeichnis öffnen</a>
       }
       @if (result.destination === 'receiving') {
         <a [href]="receiptHref()" (click)="openSection.emit({ event: $event, target: 'receiving' })">Zum Wareneingang</a>

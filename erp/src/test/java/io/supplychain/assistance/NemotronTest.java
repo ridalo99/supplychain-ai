@@ -17,7 +17,7 @@ class NemotronTest {
         for (String answer : List.of("303 Stück", "900 Stück")) {
             mock.expect(requestTo("https://example.invalid/v1/chat/completions"))
                 .andExpect(header("Authorization", "Bearer demo"))
-                .andExpect(jsonPath("$.model").value("nvidia/nemotron-3-nano-30b-a3b"))
+                .andExpect(jsonPath("$.model").value("nvidia/nemotron-3.5-lightning-30b-a3b"))
                 .andRespond(withSuccess("""
                     {"choices":[{"finish_reason":"stop","message":{"content":"%s"}}]}
                     """.formatted(answer), MediaType.APPLICATION_JSON));

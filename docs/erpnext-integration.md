@@ -18,7 +18,7 @@ Ein Vorschlag enthält UUID, Artikelkennung, Lieferantenkennung und Menge. Der A
 
 Vor dem Anlegen sucht der Adapter nach custom_supplychain_id. Dieses Feld muss auf Purchase Order in ERPNext als eindeutig eingerichtet sein. Das Bootstrap-Skript setzt diese Eigenschaft. Die Datenbank-Eindeutigkeit im Zielsystem verhindert konkurrierende Neuanlagen derselben Referenz.
 
-Ein neuer Purchase Order wird mit docstatus=0 angelegt. Anschließend liest der Adapter ihn zurück und vergleicht Referenz, Firma, Lieferant, Artikel, Menge und Entwurfsstatus. Erst danach erhält die Outbox die ERP-Dokumentnummer und setzt den vorhandenen Vorschlag auf SENT. SENT bedeutet hier: Entwurf im Zielsystem bestätigt. Eine Café-Freigabe verwendet bisher einen eigenen Ablauf und wird durch diesen Adapter noch nicht übertragen.
+Ein neuer Purchase Order wird mit docstatus=0 angelegt. Anschließend liest der Adapter ihn zurück und vergleicht Referenz, Firma, Lieferant, Artikel, Menge und Entwurfsstatus. Erst danach erhält die Outbox die ERP-Dokumentnummer und setzt den vorhandenen Vorschlag auf SENT. SENT bedeutet hier: Entwurf im Zielsystem bestätigt. Café und Pizzeria verwenden eine getrennte manuelle Übergabe nach der Freigabe.
 
 Nach einem unklaren Schreibfehler wird die Referenz erneut gesucht. Eine Wiederholung nutzt denselben passenden Entwurf. Widersprüche, mehrere Referenzen oder ein inzwischen eingereichtes Dokument ergeben HTTP 409 und benötigen Abgleich. Der bestehende Dispatcher behandelt 409 endgültig und Transport- sowie 5xx-Fehler mit seinen vorhandenen Wiederholungen.
 
@@ -72,3 +72,17 @@ Ein erfolgreicher Vertragstest bestätigt noch keinen erfolgreichen Lauf mit ein
 Die getrennte SupplyChain-Demo verwendet lokal Port 4204, ERPNext Port 18080. Der geprüfte Vorgang ist 2171617c-7fdb-4b66-a267-fbeaa9d07bc4, ERP-Entwurf PUR-ORD-2026-00001. Konkrete Zugangsdaten werden privat auf dem Entwicklungsgerät verwaltet.
 
 Die Details der echten Abnahme stehen im [Testprotokoll](erpnext-testprotokoll.md). Für eine neue Installation gelten die oben beschriebenen Compose-Schritte.
+
+## Gastronomie und erweiterter Demokatalog
+
+Nach dem Bootstrap ergänzt dieser Befehl in der lokalen Demofirma Testlieferanten, Artikel und Einheiten. Er setzt den Compose-Projektnamen sc-erpnext voraus.
+
+```sh
+docker exec -i -w /home/frappe/frappe-bench/sites sc-erpnext-backend-1 ../env/bin/python - < integration/erpnext/demo_catalog.py
+```
+
+Beim Start des ERP-Dienstes zusätzlich `--env-file integration/erpnext/catalog.env.example` und `-f compose.erpnext.yaml` verwenden. ERPNEXT_TOKEN_FILE muss auf die private Tokendatei zeigen. Diese Zuordnungen sind ausschließlich für die lokale Demofirma gedacht.
+
+Der Einkauf kann unter Vorgänge eine freigegebene Gastronomie-Bestellung über „An ERPNext übergeben“ exportieren. Alle positiven Fehlmengen gehen als einzelne Positionen in einen gemeinsamen Entwurf für den konfigurierten Lieferanten mit Schlüssel `gastronomy`. Stammdaten müssen g, ml bzw. Nos als Bestelleinheit verwenden. Die Rückprüfung vergleicht auch die Einheiten. Der Vorgang bleibt bis zur Bestätigung wiederholbar. Die gespeicherte Referenz wird erneut zurückgegeben. Änderungen oder Stornierungen im Zielsystem werden anschließend nicht synchronisiert.
+
+Neue Anbieter aus der Websuche erhalten keine automatische ERPNext-Zuordnung. Kontakte, Konditionen und Zuordnungen vor Übernahme prüfen.

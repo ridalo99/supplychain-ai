@@ -5,6 +5,7 @@ export interface Session {
   canAudit?: boolean;
   canReceive?: boolean;
   nemotronAvailable?: boolean;
+  erpNext?:boolean;
 }
 
 export interface Day { date: string; units: number }
@@ -115,10 +116,10 @@ export interface ChatTurn { question: string; answer: string }
 export interface AssistantAnswer {
   analysis?: string | null;
   findings?: { title: string; evidence: string; analysis: string | null }[];
-  tool: 'review_procurement' | 'get_receiving_summary' | 'get_proposal_facts' | 'search_policies' | 'simulate_delivery_delay';
+  tool: 'ingredient_facts' | 'supplier_help' | 'review_procurement' | 'get_receiving_summary' | 'get_proposal_facts' | 'search_policies' | 'simulate_delivery_delay';
   mode: 'model' | 'facts';
   message: string;
-  destination: 'receiving' | 'forecast' | null;
+  destination: 'directory' | 'receiving' | 'forecast' | null;
   source: PolicySource | null;
   scenario: {
     cutoff: string;
@@ -195,10 +196,19 @@ export class ReceiptRequestError extends Error {
 
 export type Ingredient={id:string;name:string;unit:string};
 export type CafeDraft={ location:string; day:string; need:number[]; stock:number[]; ingredients?:Ingredient[] };
-export type CafeReview={ id:string; payload:CafeDraft; decision:'APPROVED'|'REJECTED'|null; submitted_at:string; submitted_by:string; decided_by:string|null };
+export type CafeReview={ erp_reference?:string|null; draft:boolean; id:string; payload:CafeDraft; decision:'APPROVED'|'REJECTED'|null; submitted_at:string; submitted_by:string; decided_by:string|null };
 export class Api {
+  guide(page:string,question:string,history:ChatTurn[],cloud:boolean){return this.request<{message:string;mode:string;analysis?:string}>("/guide?page="+encodeURIComponent(page)+"&cloud="+cloud,"POST",{question,history},22000);}
   cafeList(){ return this.request<CafeReview[]>('/cafe-reviews'); }
-  cafeSend(id:string,draft:CafeDraft){ return this.request<{id:string}>('/cafe-reviews/'+id,'PUT',draft); }
+  cafeSend(id:string,draft:CafeDraft,saveDraft=false){
+    return this.request<{id:string}>('/cafe-reviews/'+id+(saveDraft?'?saveDraft=true':''),'PUT',draft);
+  }
+  askCafe(id:string, question:string, history:ChatTurn[], cloud:boolean){
+    return this.request<AssistantAnswer>('/cafe-reviews/'+encodeURIComponent(id)+'/assistant'+(cloud?'?nemotron=true':''),'POST',{question,history},22000);
+  }
+  exportFood(id:string){
+    return this.request<{reference:string}>('/cafe-reviews/'+encodeURIComponent(id)+'/erpnext','POST',undefined,26000);
+  }
   cafeDecide(id:string,decision:'APPROVED'|'REJECTED'){
     return this.request<{id:string}>('/cafe-reviews/'+id+'/'+decision,'POST');
   }

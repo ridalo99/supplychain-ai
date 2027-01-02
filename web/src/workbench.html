@@ -122,7 +122,7 @@
     </div>
   } @else {
     @if (page() === 'import' && session()?.canPlan) {
-      <sc-pos-preview [api]="api" />
+      <sc-pos-preview [nemotronAvailable]="!!session()?.nemotronAvailable" [api]="api" />
       <h2>Industrie · Einkauf und ERP-Freigabe</h2>
       <p class="muted">Dieser separate Ablauf verwendet Industrieartikel und JSON-Dateien. Die Gastronomie-Verkäufe findest du oben.</p>
     }
@@ -217,7 +217,7 @@
                     (openProposal)="open($event.event, $event.id, $event.receipt)" />
     } @else if (page() === 'vorgaenge') {
       @if (session()?.canPlan || session()?.canApprove) {
-        <sc-cafe-inbox (approved)="approvedCafe.set($event)" [api]="api" [approval]="!!session()?.canApprove" [version]="cafeVersion()" />
+        <sc-cafe-inbox [erpNext]="!!session()?.erpNext" [filter]="queue() === 'delivery' ? search() : ''" [nemotronAvailable]="!!session()?.nemotronAvailable" (openDirectory)="follow($event, {page:'partner'})" (approved)="approvedCafe.set($event)" [api]="api" [approval]="!!session()?.canApprove" [version]="cafeVersion()" />
         <h2>Industrie · Vorgänge</h2>
       }
       @if ((session()?.canApprove || session()?.canReceive) && worklist()) {
@@ -232,16 +232,6 @@
               </button>
             }
           </div>
-        </section>
-      }
-      @if (queue() === 'delivery' && cafeDeliveries().length) {
-        <section class="panel" aria-label="Gastronomie-Zustellungen">
-          <h2>Gastronomie · Freigegeben</h2>
-          <p>Nur lokal freigegeben. Für Gastronomie ist kein ERP-Versand eingerichtet.</p>
-          @for (entry of cafeDeliveries(); track entry.id) {
-            <p><strong>Filiale {{ entry.payload.location === 'Sued' ? 'Süd' : 'Nord' }}</strong>
-              · {{entry.payload.day}} · {{entry.id.slice(0,8)}} · Freigabe durch {{entry.decided_by}}</p>
-          }
         </section>
       }
       <section class="panel cases" aria-labelledby="cases-title">
@@ -472,6 +462,9 @@
             @if (order.status !== 'PROPOSED') {
               <section class="panel delivery" aria-labelledby="delivery-title">
                 <h2 id="delivery-title">ERP-Zustellung</h2>
+                @if (session()?.erpNext && (!order.externalReference || order.externalReference.startsWith('PUR-ORD-'))) {
+                  <p>ERPNext · Bestellentwurf zur Prüfung. Kein Versand an den Lieferanten.</p>
+                }
                 <div class="delivery-state" role="status">
                   @switch (order.status) {
                     @case ('SENT') {
@@ -548,7 +541,11 @@
                 } @else if (decisionPolicyUnavailable()) {
                   <p class="muted">Der Richtlinienauszug konnte nicht geladen werden.</p>
                 }
-                <sc-proposal-questions [nemotronAvailable]="!!session()?.nemotronAvailable" [api]="api" [orderId]="order.id" [received]="order.status === 'SENT'"
+              </section>
+            }
+            @if ((session()?.canPlan || session()?.canApprove) && (order.status === 'APPROVED' || order.status === 'SENT' || order.status === 'FAILED' || scenarioOpen() || explanationLoading() || explanation() || decisionPolicy() || decisionPolicyUnavailable())) {
+              <section class="panel">
+                <sc-proposal-questions (openDirectory)="follow($event, {page:'partner'})" [nemotronAvailable]="!!session()?.nemotronAvailable" [api]="api" [orderId]="order.id" [received]="order.status === 'SENT'"
                     [scenarioAvailable]="order.status === 'PROPOSED' && order.quantity > 0"
                     [receiptHref]="detailLink(order.id, 'uebersicht', true)"
                     [forecastHref]="detailLink(order.id, 'prognose')"
@@ -641,3 +638,6 @@
   }
 </main>
 </div>
+@if (session(); as user) {
+  <sc-guide-chat [supplierLink]="user.canApprove ? urlFor({page:'partner'}) : ''" (directory)="follow($event,{page:'partner'})" [prompts]="user.canApprove ? ['Was ist im Lager knapp?', 'Was sollte ich bestellen?', 'Welche Zutaten fehlen?', 'Wo kann ich sparen?'] : user.canPlan ? ['Was ist im Lager knapp?', 'Was sollte ich bestellen?', 'Welche Zutaten fehlen?'] : ['Was ist im Lager knapp?']" [api]="api" [page]="page()" [cloudAvailable]="!!user.nemotronAvailable" />
+}

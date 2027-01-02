@@ -13,10 +13,13 @@ export class ProposalQuestions {
   readonly orderId = input.required<string>();
   readonly nemotronAvailable = input(false);
   protected cloud = false;
-  readonly received = input.required<boolean>();
-  readonly scenarioAvailable = input.required<boolean>();
-  readonly receiptHref = input.required<string>();
-  readonly forecastHref = input.required<string>();
+  readonly approvedFood = input(false);
+  readonly food = input(false);
+  readonly received = input(false);
+  readonly scenarioAvailable = input(false);
+  readonly receiptHref = input('');
+  readonly forecastHref = input('');
+  readonly openDirectory = output<MouseEvent>();
   readonly openSection = output<{ event: MouseEvent; target: 'receiving' | 'forecast' }>();
   protected question = '';
   protected readonly history = signal<ChatTurn[]>([]);
@@ -77,10 +80,12 @@ export class ProposalQuestions {
     this.busy.set(true);
     this.answer.set(null);
     this.error.set('');
-    void this.api().askAboutProposal(id, question, delayDays, review, history, this.cloud).then(result => {
+    const call = this.food() ? this.api().askCafe(id, question, history, this.cloud)
+      : this.api().askAboutProposal(id, question, delayDays, review, history, this.cloud);
+    void call.then(result => {
       if (this.orderId() !== id || generation !== this.generation) return;
       this.answer.set(result);
-      this.reviewMode.set(review);
+      this.reviewMode.set(review && result.tool !== 'supplier_help');
       const label = delayDays == null ? question : 'Lieferverzug von ' + delayDays + ' Tagen simulieren';
       const answer = result.tool === 'search_policies' ? 'Richtliniensuche' : result.analysis || result.message;
       this.history.update(turns => [...turns.slice(-9), { question: label, answer }]);

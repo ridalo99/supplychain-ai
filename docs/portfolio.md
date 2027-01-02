@@ -37,4 +37,4 @@
 
 ## Im Gespräch präzise einordnen
 
-Die Anwendung verarbeitet synthetische Daten. Der Bestellprozess wurde gegen eine lokale ERP-Sandbox getestet. Der Assistent kombiniert zwei fachliche Analysen in einer dritten Modellanfrage. Die Reihenfolge ist vorgegeben. Die optionale NVIDIA-Anbindung ist mit simulierten API-Antworten getestet. Ein Live-Vergleich mit Nemotron, autonome Agenten, produktiver ERP-Betrieb und messbare Einsparungen sind keine belegten Projektergebnisse.
+Die Anwendung verarbeitet synthetische Daten. Der Bestellprozess wurde gegen eine lokale ERP-Sandbox getestet. Der Assistent kombiniert zwei fachliche Analysen in einer dritten Modellanfrage. Die Reihenfolge ist vorgegeben. Die optionale NVIDIA-Anbindung wurde mit Nemotron 3.5 Lightning anhand eines synthetischen Bestellvorschlags live getestet. Ein systematischer Modellvergleich, autonome Agenten, produktiver ERP-Betrieb und messbare Einsparungen sind keine belegten Projektergebnisse.

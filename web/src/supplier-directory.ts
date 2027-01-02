@@ -48,6 +48,25 @@ import { Api, Directory, Terms, Vendor } from './api';
       <section class="panel">
         <div class="row"><h2>Lieferantenverzeichnis</h2>
           <button type="button" [disabled]="busy() || !data()" (click)="edit()">Lieferant anlegen</button></div>
+        <details open>
+          <summary>Lieferanten im Internet finden</summary>
+          <p>Produkt und optional den Ort eingeben. Erst beim Öffnen der Websuche wird der Suchtext an den Suchdienst übermittelt.</p>
+          <div class="fields">
+            <label>Produkt<input maxlength="100" [(ngModel)]="product" placeholder="z. B. Pizzamehl"></label>
+            <label>Ort oder PLZ<input maxlength="65" [(ngModel)]="place"></label>
+          </div>
+          @if(product.trim()){
+            <a [href]="searchUrl()" target="_blank" rel="noopener noreferrer">Im Web nach Lieferanten suchen ↗</a>
+          }
+          <h3>Recherchierte Anbieter</h3>
+          <p class="muted">Vorauswahl für Deutschland. Liefergebiet, Preise und Verfügbarkeit beim Anbieter prüfen.</p>
+          @for(source of matches();track source.url){
+            <div class="row"><div><a [href]="source.url" target="_blank" rel="noopener noreferrer">{{source.name}} ↗</a>
+              <p>{{source.label}}</p></div>
+              <button type="button" class="secondary" [disabled]="busy() || !data()" (click)="prepare(source.name)">Als Lieferant vorbereiten</button>
+            </div>
+          } @empty {<p>Kein passender Eintrag in der Vorauswahl. Nutze die Websuche.</p>}
+        </details>
         <label>Lieferanten suchen<input type="search" [(ngModel)]="term" placeholder="Firma oder Artikelnummer"></label>
         @for (entry of filtered(); track entry.supplier.id) {
           <article class="row"><div><strong>{{entry.supplier.name}}</strong>
@@ -69,6 +88,23 @@ export class SupplierDirectory {
   readonly error = signal('');
   readonly notice = signal('');
   readonly busy = signal(false);
+  product='';
+  place='';
+  readonly sources=[
+    {name:'CHEFS CULINAR',label:'Gastronomie und Lebensmittel',tags:'pizza mehl pizzamehl mozzarella salami schinken tomaten milch croissants café cafe kaffee pilze zutaten',url:'https://www.chefsculinar.de/kunde-werden.htm'},
+    {name:'Jacobs Professional',label:'Kaffee für Geschäftskunden',tags:'kaffeebohnen bohnen café cafe',url:'https://www.jacobs-professional.de/kategorie/kaffee'},
+    {name:'123Kugellager',label:'Rillenkugellager 6205',tags:'lager brg-6205',url:'https://www.123kugellager.de/kugellager-gehauselager/rillenkugellager/einreihig/6205'},
+    {name:'KSB',label:'Wasserpumpen',tags:'pmp-450',url:'https://www.ksb.com/de-de/produkte/produktbauarten/wasserpumpe'},
+    {name:'Air Fresh Service Industriefilter GmbH',label:'Industriefilter',tags:'flt-084',url:'https://www.filtertechnik.de/kontakt/'}
+  ];
+  matches(){return this.sources.filter(s=>this.product.trim().toLowerCase().split(/\s+/).every(t=>
+    [s.name,s.label,s.tags].join(' ').toLowerCase().includes(t)));}
+  searchUrl(){return 'https://www.google.com/search?q='+encodeURIComponent([this.product.trim(),'Lieferant Großhandel',this.place.trim()].join(' ').trim());}
+  prepare(name:string){
+    const found=this.data()?.entries.find(e=>e.supplier.name.toLowerCase()===name.toLowerCase());
+    if(found){this.edit(found.supplier,found.offers);return;}
+    this.edit();this.draft.update(d=>d?{...d,name}:null);
+  }
   term = '';
   offers: Terms[] = [];
   existing = 0;

@@ -27,7 +27,7 @@ Die Berechnung verwendet je Filiale den letzten gültigen UTC-Verkaufstag als An
 
 „An Einkauf senden“ speichert Bedarf, Bestand und die Zutatenbezeichnungen mit Einheiten als Snapshot. Der Einkauf sieht bei einer Pizzeria sechs Zutatenpositionen und kann den Vorschlag einmal freigeben oder ablehnen. Die Entscheidung bleibt beim Neuladen erhalten. Die bestehenden Café-Vorschläge ohne Zutatenmetadaten werden weiterhin mit ihren bisherigen drei Zutaten angezeigt.
 
-Die Gastronomie-Freigabe speichert eine lokale Entscheidung. Die vorhandene ERPNext-Anbindung gehört zum industriellen Bestellablauf.
+Die Gastronomie-Freigabe speichert eine lokale Entscheidung. Bei aktivem ERPNext kann der Einkauf die Fehlmengen nach der Freigabe als Entwurf übergeben.
 
 ## Technische Umsetzung
 
@@ -43,3 +43,11 @@ Die Tests prüfen Pizza- und Café-Berechnung, Duplikate, Filialwechsel, Lagerko
 - Die Beispiel-CSV wurde mit dem tatsächlichen CSV-Parser geprüft: 40 gültige Zeilen, zwei Filialen, vier Artikel, keine Fehler oder Duplikate.
 
 Die Browserprüfungen liefen in einem getrennten Compose-Projekt mit zufällig erzeugten Testzugängen. Die PostgreSQL-Prüfungen verwenden Testcontainers.
+
+## Assistent für Café und Pizzeria
+
+Nach der Berechnung speichert „Entwurf speichern und KI-Assistent öffnen“ den aktuellen Stand der Filiale. Nur das erstellende Konto sieht diesen Entwurf unter „Vorgänge“. „An Einkauf senden“ übermittelt den gespeicherten Stand zur Prüfung. Auch nach der Entscheidung lässt sich der Assistent über den Eintrag öffnen.
+
+Der Assistent erklärt Bedarf, Bestand und Fehlmengen anhand der gespeicherten Daten. Bei der Lieferantensuche nennt er Bezugsquellen und Vergleichskriterien. Er recherchiert keine aktuellen Marktpreise. Die Nutzung der NVIDIA-API ist optional.
+
+Unter „Vorgänge“ öffnet sich die Bestellung nach der Freigabe im Abschnitt „Freigegebene Bestellungen“. Die Bestellliste zeigt nur Zutaten mit Fehlmengen. „Bestellung prüfen“ fragt den Assistenten nach den zu bestellenden und bei Anlieferung zu kontrollierenden Mengen. Die Freigabe löst keinen Lieferantenversand aus.

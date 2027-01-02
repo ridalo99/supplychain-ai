@@ -15,6 +15,10 @@ Die Prüfung der offenen Wareneingangsmenge bezog sich zunächst auf zwei identi
 
 **Modellgrenzen.** Qwen 2.5 3B wurde lokal mit synthetischen Bestelldaten erprobt. Das Modell deutete in einzelnen Läufen Mengen falsch. Die sichtbaren ERP-Fakten bleiben maßgeblich. Der Test für NVIDIA verwendet simulierte HTTP-Antworten. Die Tests belegen keine allgemeine Antwortqualität oder produktive Einsparung.
 
+### Live-Test mit NVIDIA
+
+Der bisherige Nano-Endpunkt meldete HTTP 410. Nach dem Wechsel auf Nemotron 3.5 Lightning lieferte die API für BRG-6205 beide Fachanalysen und eine Zusammenfassung. Das Modell erklärte den Bestellvorschlag mit 348 Stück Bedarf und 45 Stück Bestand und wies auf fehlende Vergleichspreise hin. Der Test nutzte synthetische Daten ohne Gesprächsverlauf. Der automatisierte Test verwendet weiterhin simulierte Antworten.
+
 ## Historische Testläufe
 
 Prüfdatum 8. Dezember 2026. Java 21 im Maven-/Temurin-Container, Python 3.12 im Forecast-Container, PostgreSQL 17 in Docker Compose. Die API-Prüfungen verwenden einen separaten Compose-Projektnamen und Port 18080.

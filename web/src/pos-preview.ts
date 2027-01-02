@@ -1,3 +1,4 @@
+import {ProposalQuestions} from './proposal-questions';
 import { Api } from './api';
 import { input } from '@angular/core';
 import { Component, computed, signal } from '@angular/core';
@@ -117,6 +118,7 @@ export function cafePlan(sales:Sale[], location:string, stock:number[]) {
 
 @Component({
   selector:'sc-pos-preview',
+  imports:[ProposalQuestions],
   styles:[`
     :host{display:block;min-width:0;margin-bottom:16px}
     .plan{border-top:1px solid var(--line);margin-top:20px;padding-top:18px}
@@ -142,7 +144,7 @@ export function cafePlan(sales:Sale[], location:string, stock:number[]) {
     <div class="box">
       <span class="tag">GASTRONOMIE · ZUTATENPLANUNG</span>
       <h2>Was braucht {{profile()==='pizzeria'?'die Pizzeria':'das Café'}} morgen?</h2>
-      <p>Lade Kassenverkäufe hoch oder wähle ein Beispiel. Pizzaartikel aktivieren die Pizzeria-Rezepturen für Mehl, Käse, Sauce und Beläge. Die Mengen sind Demo-Rezepturen. Erst „An Einkauf senden“ speichert den Vorschlag. Die CSV bleibt im Browser.</p>
+      <p>Lade Kassenverkäufe hoch oder wähle ein Beispiel. Pizzaartikel aktivieren die Pizzeria-Rezepturen für Mehl, Käse, Sauce und Beläge. Die Mengen sind Demo-Rezepturen. Speichere den Vorschlag als Entwurf oder sende ihn direkt an den Einkauf. Die CSV bleibt im Browser.</p>
       <div class="actions">
         <button type="button" (click)="calculate()" [disabled]="loading() || !!error() || result()?.valid === 0">Zutatenbedarf berechnen</button>
         <button type="button" class="secondary" (click)="demo('cafe')">Café-Beispiel</button>
@@ -193,8 +195,18 @@ export function cafePlan(sales:Sale[], location:string, stock:number[]) {
             @if (sent()[key()]) {
               <p role="status">An Einkauf gesendet · {{sent()[key()].slice(0,8)}} · Unter „Vorgänge“ als approver prüfen.</p>
             } @else {
+              @if (!draftIds()[key()]) {
+                <button type="button" class="secondary" [disabled]="sending() || !validStock()" (click)="send(true)">Entwurf speichern und KI-Assistent öffnen</button>
+              } @else {
+                <p role="status">Entwurf gespeichert · Unter „Vorgänge“ abrufbar. Noch nicht an den Einkauf gesendet.</p>
+              }
               <button type="button" [disabled]="sending() || !canSend()" (click)="send()">An Einkauf senden</button>
               @if (!canSend()) { <p>Prüfe die Bestände. Mindestens eine Position muss einen offenen Bedarf haben.</p> }
+            }
+            @if (sent()[key()] || draftIds()[key()]; as id) {
+              <details [open]="!!draftIds()[key()]"><summary>KI-Assistent</summary>
+                <sc-proposal-questions [api]="api()" [orderId]="id" [food]="true" [nemotronAvailable]="nemotronAvailable()" />
+              </details>
             }
             @if (sendError()) { <p role="alert">{{sendError()}}</p> }
             <button type="button" class="secondary" (click)="reset()">Beispielbestände zurücksetzen</button>
@@ -222,6 +234,9 @@ export function cafePlan(sales:Sale[], location:string, stock:number[]) {
 })
 export class PosPreview {
   readonly api=input.required<Api>();
+  readonly nemotronAvailable=input(false);
+  readonly draftIds=signal<Record<string,string>>({});
+  readonly validStock=computed(()=>this.draft().stock.every(n=>Number.isInteger(n) && n>=0 && n<=999999999));
   readonly sending=signal(false);
   readonly sendError=signal('');
   readonly sent=signal<Record<string,string>>({});
@@ -230,15 +245,15 @@ export class PosPreview {
   readonly draft=computed(()=>({ingredients:this.plan().rows.map(r=>({id:r.id,name:r.name,unit:r.unit})),location:this.location(),day:this.plan().day,need:this.plan().rows.map(r=>r.need),stock:this.stock()[this.location()]}));
   readonly key=computed(()=>JSON.stringify(this.draft()));
   readonly canSend=computed(()=>this.draft().stock.every(n=>n>=0) && this.plan().rows.some(r=>r.order>0));
-  async send(){
-    if(!this.canSend() || this.sending()) return;
+  async send(saveDraft=false){
+    if(!this.validStock() || (!saveDraft && !this.canSend()) || this.sending()) return;
     const key=this.key();
     const id=this.ids.get(key)??crypto.randomUUID();
     this.ids.set(key,id);
     this.sending.set(true); this.sendError.set('');
     try {
-      await this.api().cafeSend(id,this.draft());
-      this.sent.update(prev=>({...prev,[key]:id}));
+      await this.api().cafeSend(id,this.draft(),saveDraft);
+      (saveDraft?this.draftIds:this.sent).update(prev=>({...prev,[key]:id}));
     } catch {this.sendError.set('Übergabe nicht bestätigt. Bitte erneut versuchen.');}
     finally {this.sending.set(false);}
   }
