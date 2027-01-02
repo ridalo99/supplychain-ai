@@ -1,7 +1,7 @@
 import { DatePipe } from '@angular/common';
 import { Component, effect, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Api, InventoryCatalog, InventoryDetail, Status } from './api';
+import { Api, Material, InventoryCatalog, InventoryDetail, Status } from './api';
 
 @Component({
   selector: 'sc-inventory',
@@ -9,6 +9,30 @@ import { Api, InventoryCatalog, InventoryDetail, Status } from './api';
   templateUrl: './inventory.html',
 })
 export class Inventory {
+  readonly canCount=input(false);
+  readonly materials=signal<Material[]>([]);
+  readonly branch=signal('Nord');
+  readonly stockNote=signal('');
+  readonly saving=signal(false);
+  private revision=0;
+  async loadMaterials(location:string){
+    const revision=++this.revision;
+    this.branch.set(location);this.stockNote.set('');this.materials.set([]);
+    try{
+      const data=await this.api().ingredients(location);
+      if(this.revision===revision)this.materials.set(data);
+    }catch{if(this.revision===revision)this.stockNote.set('Zutaten konnten nicht geladen werden.');}
+  }
+  async record(item:Material){
+    this.saving.set(true);this.stockNote.set('');
+    try{
+      await this.api().count(this.branch(),item);
+      item.version++;
+      this.stockNote.set(item.name+' gespeichert.');
+    }catch{this.stockNote.set('Nicht gespeichert. Bitte Bestände aktualisieren und die Menge prüfen.');}
+    finally{this.saving.set(false);}
+  }
+  shown(){return this.materials().filter(i=>(i.name+' '+i.profile+' '+i.sku).toLowerCase().includes(this.search().trim().toLowerCase()));}
   readonly api = input.required<Api>();
   readonly sku = input<string | undefined>();
   readonly baseHref = input.required<string>();
@@ -27,6 +51,7 @@ export class Inventory {
   private readonly refreshVersion = signal(0);
 
   constructor() {
+    effect(()=>{this.refreshVersion();if(!this.sku())void this.loadMaterials(this.branch());});
     effect(onCleanup => {
       const sku = this.sku();
       const search = this.search();

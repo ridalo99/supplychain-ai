@@ -21,6 +21,8 @@
   <aside class="navigation">
     <div class="brand"><span class="brand-icon" aria-hidden="true"></span> SupplyChain AI</div>
     <nav aria-label="Arbeitsbereiche">
+      <a [href]="urlFor({page:'dashboard'})" [attr.aria-current]="page()==='dashboard'?'page':null"
+         (click)="follow($event,{page:'dashboard'})"><span class="nav-glyph" aria-hidden="true">▥</span>Dashboard</a>
       <a [href]="urlFor({ page: 'vorgaenge' })" [attr.aria-current]="page() === 'vorgaenge' || page() === 'vorgang' ? 'page' : null"
          (click)="follow($event, { page: 'vorgaenge' })"><span class="nav-glyph" aria-hidden="true">▤</span><span>Vorgänge</span></a>
       @if (session()?.canPlan) {
@@ -50,6 +52,7 @@
         @if (!session()) { Beschaffung im Überblick }
         @else {
           @switch (page()) {
+            @case ('dashboard') { Dashboard }
             @case ('vorgaenge') { Vorgänge }
             @case ('import') { Absatzimport }
             @case ('partner') { Lieferanten }
@@ -171,7 +174,9 @@
         }
       </section>
     }
-    @if (page() === 'import' && session()?.canPlan) {
+    @if (page() === 'dashboard') {
+      <sc-dashboard [api]="api" (inventory)="follow($event.event,{page:'lager',sku:$event.sku})"/>
+    } @else if (page() === 'import' && session()?.canPlan) {
       <section class="panel import-panel">
         <p class="muted">Wähle Demodaten oder eine eigene JSON-Datei mit 28–366 lückenlosen Tageswerten.</p>
         <div class="import-actions">
@@ -211,7 +216,7 @@
       }
       <sc-policy-search [api]="api" />
     } @else if (page() === 'lager') {
-      <sc-inventory [api]="api" [sku]="inventorySku()" [baseHref]="urlFor({ page: 'lager' })"
+      <sc-inventory [canCount]="!!session()?.canPlan || !!session()?.canReceive" [api]="api" [sku]="inventorySku()" [baseHref]="urlFor({ page: 'lager' })"
                     [proposalBaseHref]="urlFor({ page: 'vorgaenge' })" [canReceive]="session()?.canReceive === true"
                     (openArticle)="follow($event.event, { page: 'lager', sku: $event.sku })"
                     (openProposal)="open($event.event, $event.id, $event.receipt)" />
@@ -639,5 +644,5 @@
 </main>
 </div>
 @if (session(); as user) {
-  <sc-guide-chat [supplierLink]="user.canApprove ? urlFor({page:'partner'}) : ''" (directory)="follow($event,{page:'partner'})" [prompts]="user.canApprove ? ['Was ist im Lager knapp?', 'Was sollte ich bestellen?', 'Welche Zutaten fehlen?', 'Wo kann ich sparen?'] : user.canPlan ? ['Was ist im Lager knapp?', 'Was sollte ich bestellen?', 'Welche Zutaten fehlen?'] : ['Was ist im Lager knapp?']" [api]="api" [page]="page()" [cloudAvailable]="!!user.nemotronAvailable" />
+  <sc-guide-chat (review)="follow($event.event,{page:'vorgang',id:$event.id,section:'uebersicht'})" [supplierLink]="user.canApprove ? urlFor({page:'partner'}) : ''" (directory)="follow($event,{page:'partner'})" [prompts]="user.canApprove ? ['Was ist im Lager knapp?', 'Prüfe Prognose und Bestellvorschläge', 'Welche Zutaten fehlen?', 'Wo kann ich sparen?'] : user.canPlan ? ['Was ist im Lager knapp?', 'Prüfe Prognose und Bestellvorschläge', 'Welche Zutaten fehlen?'] : ['Was ist im Lager knapp?']" [api]="api" [page]="page()" [cloudAvailable]="!!user.nemotronAvailable" />
 }

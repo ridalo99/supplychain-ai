@@ -63,9 +63,11 @@ export interface Proposal extends Summary {
   forecast: { model: string; cutoff: string; demand: number; candidateMae: number; baselineMae: number; daily?: Day[]; evaluation?: ForecastEvaluation };
 }
 
-export interface Vendor { id: string; name: string; email: string; phone: string; version: number }
+export interface Material {sku:string;name:string;profile:string;unit:string;quantity:number|null;version:number}
+export interface Hit {title:string;url:string;snippet:string}
+export interface Vendor { reliability?:number|null; id: string; name: string; email: string; phone: string; version: number }
 export interface Terms { sku: string; price: number; minimum: number; days: number }
-export interface Directory { products: {sku: string; name: string}[]; entries: { supplier: Vendor; offers: Terms[] }[] }
+export interface Directory {searchEnabled:boolean; products: {sku:string;name:string;unit:string;profile:string}[]; entries: { supplier: Vendor; offers: Terms[] }[] }
 
 export interface SupplierComparison {
   currency: string;
@@ -197,8 +199,24 @@ export class ReceiptRequestError extends Error {
 export type Ingredient={id:string;name:string;unit:string};
 export type CafeDraft={ location:string; day:string; need:number[]; stock:number[]; ingredients?:Ingredient[] };
 export type CafeReview={ erp_reference?:string|null; draft:boolean; id:string; payload:CafeDraft; decision:'APPROVED'|'REJECTED'|null; submitted_at:string; submitted_by:string; decided_by:string|null };
+export interface Candidate {id:string;sku:string;date:string;calculate:boolean}
+export interface Risk {sku:string;available:number;safety:number;late:number;advice:string}
+export interface Month {period:string;approvals:number;units:number;cost:number|null;priced:number|null;pizza:number|null;cafe:number|null}
+export interface Report {
+ months: Month[];
+ stock:{sku:string;name:string;physical:number;available:number;safety:number;late:number;valuation:number|null}[];
+ vendors:{supplier:string;orders:number;ordered:number;received:number;overdue:number}[];
+ forecasts:{sku:string;cutoff:string;candidate:number|null;baseline:number|null}[];
+ savings?:{sku:string;ref:string;supplier:string;potential:number}[];
+}
 export class Api {
-  guide(page:string,question:string,history:ChatTurn[],cloud:boolean){return this.request<{message:string;mode:string;analysis?:string}>("/guide?page="+encodeURIComponent(page)+"&cloud="+cloud,"POST",{question,history},22000);}
+  dashboard(){return this.request<Report>('/dashboard');}
+  reportSummary(){return this.request<{text:string}>('/dashboard/summary','POST',undefined,22000);}
+  risks(){return this.request<Risk[]>('/guide/risks');}
+  memory(){return this.request<ChatTurn[]>('/guide/memory');}
+  saveMemory(history:ChatTurn[]){return this.request<boolean>('/guide/memory','POST',{history});}
+  calculate(id:string){return this.request<Proposal>('/proposals/'+encodeURIComponent(id),'PUT');}
+  guide(page:string,question:string,history:ChatTurn[],cloud:boolean){return this.request<{message:string;mode:string;analysis?:string;candidates:Candidate[];tools:string[]}>("/guide?page="+encodeURIComponent(page)+"&cloud="+cloud,"POST",{question,history},40000);}
   cafeList(){ return this.request<CafeReview[]>('/cafe-reviews'); }
   cafeSend(id:string,draft:CafeDraft,saveDraft=false){
     return this.request<{id:string}>('/cafe-reviews/'+id+(saveDraft?'?saveDraft=true':''),'PUT',draft);
@@ -240,6 +258,11 @@ export class Api {
     return this.request<Proposal>('/proposals/' + encodeURIComponent(id));
   }
 
+  ingredients(location:string){return this.request<Material[]>('/ingredients?location='+encodeURIComponent(location));}
+  count(location:string,item:Material){
+    return this.request<boolean>('/ingredients/'+encodeURIComponent(item.sku)+'?location='+encodeURIComponent(location),'PUT',{quantity:item.quantity!,version:item.version});
+  }
+  searchSuppliers(q:string){return this.request<Hit[]>('/suppliers/search?q='+encodeURIComponent(q));}
   directory() { return this.request<Directory>('/suppliers'); }
 
   saveVendor(vendor: Vendor, offers: Terms[]) {
@@ -319,7 +342,7 @@ export class Api {
       + '/corrections/' + encodeURIComponent(correctionId), 'PUT', { quantity, reason });
   }
 
-  private async request<T>(path: string, method = 'GET', body?: (Omit<Vendor, "id"> & {offers: Terms[]}) | CafeDraft | Batch | { reason: string } | { question: string; delayDays?: number; review?: boolean; history?: ChatTurn[] }
+  private async request<T>(path: string, method = 'GET', body?: {quantity:number;version:number} | {history:ChatTurn[]} | (Omit<Vendor, "id"> & {offers: Terms[]}) | CafeDraft | Batch | { reason: string } | { question: string; delayDays?: number; review?: boolean; history?: ChatTurn[] }
     | { quantity: number; deliveryNote?: string; reason?: string }, timeout = 12000): Promise<T> {
     let response: Response;
     try {
@@ -341,6 +364,10 @@ export class Api {
       throw new Error('Das ERP ist momentan nicht erreichbar. Bitte erneut versuchen.');
     }
     if (!response.ok) {
+      if(path.startsWith('/suppliers/search?') && response.status===429)
+        throw new Error('Das kostenlose Suchlimit ist erreicht. Bitte später erneut versuchen oder den Weblink verwenden.');
+      if(path.startsWith('/suppliers/search?') && response.status>=500)
+        throw new Error('Tavily ist gerade nicht erreichbar. Bitte den Weblink verwenden.');
       if (path === '/session' && [502, 503, 504].includes(response.status)) {
         throw new Error('Das ERP ist noch nicht erreichbar. Bitte versuche die Anmeldung gleich erneut.');
       }

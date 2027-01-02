@@ -6,6 +6,14 @@
 
 Ein Lieferant kann je Artikel eine Kondition in `supplier_offer` hinterlegen. Eine Umbenennung aktualisiert Angebote und Artikelstamm in derselben Transaktion. Bestehende Vorschläge behalten ihren ursprünglichen Namen. Der Angebotsvergleich liest die aktuell gepflegten Konditionen.
 
+## Gesprächsspeicher und Zutaten
+
+[Migration V12](../erp/src/main/resources/db/migration/V12__guide_memory.sql) speichert auf Wunsch bis zu drei Frage-Antwort-Paare je Konto. Erneutes Speichern ersetzt den bisherigen Stand. „Speicher löschen“ entfernt die Zeile. Personen mit demselben Demokonto teilen diesen Speicher.
+
+[Migration V13](../erp/src/main/resources/db/migration/V13__ingredient_catalog.sql) trennt die Rezeptzutaten in `ingredient` von Industrieartikeln in `product`. Je Zutat und Filiale hält `ingredient_stock` eine versionierte Zählung fest. Eine fehlende Zählung bedeutet unbekannten Bestand. Die Einkaufseinheiten stehen im Katalog, die Konditionen je Zutat und Anbieter in `ingredient_offer`. Die optionale Zuverlässigkeit in `supplier_directory` ist eine manuelle Bewertung.
+
+Das [Dashboard](dashboard.md) liest die vorhandenen Tabellen ohne eigene Berichtstabelle. Änderungen an Bezugspreisen beeinflussen damit auch die Schätzungen für vergangene Monate.
+
 ## Erweitertes Zielmodell
 
 Die SQL-Migration unter `erp/src/main/resources/db/migration/` setzt den Beschaffungskern um. Die folgenden Relationen spezifizieren die Erweiterungen und ihre Integritätsregeln. Bezeichner in dieser Spezifikation sind logische Tabellennamen.

@@ -2,11 +2,21 @@
 
 [![Build, API- und Browsertests](https://github.com/ridalo99/supplychain-ai/actions/workflows/verify.yml/badge.svg?branch=main)](https://github.com/ridalo99/supplychain-ai/actions/workflows/verify.yml)
 
-Die lokale Demo bildet den Weg von der Absatzprognose bis zum Wareneingang ab. Die Disposition berechnet den Bestellbedarf. Der Einkauf pflegt Lieferanten, prüft Angebote und gibt Bestellungen frei. Eine ERP-Sandbox bestätigt die Übertragung. Das Lager bucht Lieferungen und die Revision prüft den Verlauf.
+Die lokale Demo bildet den Weg von der Absatzprognose bis zum Wareneingang ab. Die Disposition berechnet den Bestellbedarf. Der Einkauf pflegt Lieferanten, prüft Angebote und gibt Bestellungen frei. Die lokale Sandbox oder ERPNext bestätigt die Übergabe. Das Lager bucht Lieferungen und die Revision prüft den Verlauf.
 
-Der optionale KI-Assistent erklärt die Mengenberechnung, vergleicht Angebote und beantwortet Rückfragen. Spring Boot berechnet die Mengen und kontrolliert die Freigabe. Der Assistent hat ausschließlich Lesezugriff.
+Der optionale KI-Assistent erklärt die Mengenberechnung, vergleicht Angebote und beantwortet Rückfragen. Spring Boot berechnet die Mengen und kontrolliert die Freigabe. Die Modellwerkzeuge lesen Daten. Nur die Disposition kann per Klick im Chat eine Berechnung auslösen. Die Freigabe bleibt beim Einkauf.
 
 [▶ 29-Sekunden-Demo (MP4)](docs/assets/supplychain-demo.mp4?raw=true) · [Lokal starten](#lokal-starten) · [Architektur](#architektur) · [Portfolio und Projektstand](docs/portfolio.md)
+
+## Aktueller Funktionsumfang
+
+| Bereich | Einstieg |
+|---|---|
+| [Dashboard](docs/dashboard.md) | Freigaben über 3, 6 oder 12 Monate vergleichen, Warnungen prüfen und Berichte exportieren |
+| [KI-Chat](#seitenübergreifender-ki-chat) | Mehrere Datenquellen abfragen, Gespräche auf Wunsch speichern und Bestellvorschläge vorbereiten |
+| [Café und Pizzeria](docs/gastronomie-zutaten.md) | Filialbestände übernehmen, Rezeptbedarf berechnen und Zutatenpreise pflegen |
+| [Lieferantensuche](#angebotssuche-und-auswertung) | Webtreffer prüfen, Angebotstext auswerten und Anfragen vorbereiten |
+| [ERPNext](docs/erpnext-integration.md) | Freigegebene Bestellungen als Entwurf übergeben und die Referenz prüfen |
 
 ## Demo
 
@@ -131,7 +141,7 @@ Der lesende Endpunkt `GET /api/proposals/{uuid}/suppliers` stellt dieselben Fakt
 ## Aktuelle Grenzen
 
 - Der Einkauf kann Angebote pflegen und vergleichen. Ein Lieferantenwechsel direkt aus dem Vergleich mit Neuberechnung und erneuter Freigabe ist offen.
-- Die Gastronomie speichert Entscheidungen lokal. Die ERP-Übertragung steht für Industrie-Vorschläge zur Verfügung.
+- Für Gastronomie muss der Einkauf die ERPNext-Übergabe nach der Freigabe manuell auslösen. Spätere Änderungen in ERPNext werden nicht zurückgespielt.
 - Das Modell kann Zusammenhänge falsch deuten. Die Filter prüfen einzelne Zahlen und Formulierungen. Die fachliche Prüfung bleibt beim Einkauf.
 - Die Anwendung ist eine lokale Demo. Für den Produktivbetrieb fehlen unter anderem individuelle Identitäten, Geheimnisverwaltung und eine Betriebsfreigabe.
 
@@ -198,14 +208,38 @@ Der Absatzimport unterstützt Café und Pizzeria. Pizza-Verkäufe werden über h
 - [Pizzeria-CSV ausprobieren](demo/pizzeria-verkaeufe.csv)
 - [Berechnung, Rezepte und eigene Übung](docs/gastronomie-zutaten.md)
 
-### Seitenübergreifender KI-Chat
+## Seitenübergreifender KI-Chat
 
-Nach der Anmeldung öffnet „KI-Chat“ die allgemeine Hilfe. Der Chat bleibt beim Wechsel des Arbeitsbereichs erhalten. Er kennt Rolle und Seitenhilfe. Der Chat liest Lagerbestände für alle Rollen, eingereichte Zutatenbedarfe und offene Industrie-Vorschläge für Einkauf und Disposition sowie Angebotsvergleiche für den Einkauf. Die Auswahl der Abfrage erfolgt über Schlüsselwörter. Die optionale KI-Einschätzung steht getrennt von den ERP-Daten. Der Assistent im einzelnen Vorgang hat zusätzlich Zugriff auf die jeweiligen Bestelldaten. Beide arbeiten lesend.
+Nach der Anmeldung öffnet „KI-Chat“ die allgemeine Hilfe. Der Chat bleibt beim Wechsel des Arbeitsbereichs erhalten. Er kennt Rolle und Seitenhilfe. Der Chat liest Lagerbestände für alle Rollen, eingereichte Zutatenbedarfe und offene Industrie-Vorschläge für Einkauf und Disposition sowie Angebotsvergleiche für den Einkauf. Ein Sprachmodell schlägt eine oder mehrere lesende Abfragen vor. Das Backend akzeptiert nur bekannte Werkzeuge und ergänzt eindeutige Anfragen über Schlüsselwörter. Bei Ausfall des Modells bleiben die Direktabfragen verfügbar. Die optionale KI-Einschätzung steht getrennt von den ERP-Daten. Der Assistent im einzelnen Vorgang hat zusätzlich Zugriff auf die jeweiligen Bestelldaten. Beide arbeiten lesend.
 
-Der allgemeine Chat hält bis zu 30 Gesprächspaare im Arbeitsspeicher der Seite und nutzt die letzten drei als Kontext. Abmeldung, Neuladen oder „Chat löschen“ entfernen den Verlauf. NVIDIA ist optional und erhält bei Aktivierung die Frage, je nach Frage den Gesprächskontext, die rollenbezogene Seitenhilfe oder die abgerufenen ERP-Daten einschließlich Preisen und Beständen. Bei fehlender Modellantwort erscheint eine als solche gekennzeichnete Seitenhilfe.
+Der allgemeine Chat hält bis zu 30 Gesprächspaare im Arbeitsspeicher der Seite und nutzt die letzten drei als Kontext. Abmeldung, Neuladen oder „Chat löschen“ entfernen den flüchtigen Verlauf. „Speichern“ legt auf Wunsch die letzten drei Frage-Antwort-Paare (Antworten bis 900 Zeichen) für das Konto in PostgreSQL ab. „Speicher löschen“ entfernt diese Kopie. Geteilte Demo-Konten teilen auch diesen Speicher. NVIDIA ist optional und erhält bei Aktivierung die Frage, je nach Frage den Gesprächskontext, die rollenbezogene Seitenhilfe oder die abgerufenen ERP-Daten einschließlich Preisen und Beständen. Bei fehlender Modellantwort erscheint eine als solche gekennzeichnete Seitenhilfe.
 
 ### Lieferanten und ERPNext
 
-Im Einkauf öffnet der KI-Chat die Lieferantensuche. Die lokale Vorauswahl verlinkt auf Anbieter-Websites. Eine separate Google-Suche verwendet Produkt und optional Ort. „Als Lieferant vorbereiten“ öffnet ein Formular zur Prüfung. Es werden keine Preise abgerufen und keine Anfragen versendet.
+Im Einkauf öffnet der KI-Chat die Lieferantensuche. Die lokale Vorauswahl verlinkt auf Anbieter-Websites. Eine separate Google-Suche verwendet Produkt und optional Ort. „Als Lieferant vorbereiten“ öffnet ein Formular zur Prüfung. Preise aus Suchtreffern müssen am Originalangebot geprüft werden. Der Versand von Anfragen bleibt manuell.
 
 Für Café und Pizzeria unterstützt die [ERPNext-Anbindung](docs/erpnext-integration.md) die manuelle Übergabe freigegebener Fehlmengen als Entwurf. Die Industrie überträgt neue Freigaben automatisch an den eingestellten Adapter.
+
+### Bestandswarnungen und Vorbereitung im Chat
+
+Bei angemeldeten Benutzern prüft die Oberfläche beim Start und minütlich bei sichtbarem Tab, ob freie Bestände am oder unter dem Sicherheitsbestand liegen oder fällige Zugänge noch offen sind. Die Meldungen beziehen sich auf die gespeicherten Liefertermine, auch bei historischen Beispieldaten.
+
+„Prüfe Prognose und Bestellvorschläge“ zeigt gespeicherte Bedarfsprognosen und passende Vorgänge. Für noch nicht berechnete Absatzimporte kann die Disposition nach einem bewussten Klick den bestehenden Planungsdienst aufrufen. Der Chat hat kein Werkzeug zur Freigabe. Der Einkauf prüft den Vorgang separat. Die Angebotsanalyse vergleicht hinterlegte Konditionen. Eine Bestellung bei einem alternativen Anbieter wird dadurch nicht ausgelöst.
+
+### Angebotssuche und Auswertung
+
+Die Lieferantensuche nutzt [Tavily Keyless](https://docs.tavily.com/documentation/keyless). Erst nach Klick werden Produkt und Ort an Tavily übermittelt. Die Anwendung sendet keine Zahlungsdaten oder API-Schlüssel. Bei erreichtem Limit bleibt der externe Link zur Websuche verfügbar.
+
+Ein Suchtreffer kann als Entwurf geöffnet werden. „Angebot auswerten“ erkennt einfache Textformate wie „2,50 EUR/kg netto, ab 5 kg, Lieferzeit 3 Tage“. Anbieter, Einheit und Konditionen vor dem Speichern anhand der Quelle prüfen. Versandkosten und Umsatzsteuer sind im Vergleich unberücksichtigt. Der Anfrageentwurf wird nicht verschickt.
+
+Der Vergleich sortiert fristgerechte Angebote zuerst. Die Punktzahl umfasst 50 Punkte für den relativen Preis (günstigste Nettosumme geteilt durch eigene Nettosumme), 30 für die relative Lieferzeit (kürzeste durch eigene Lieferzeit) und 20 für die manuelle Zuverlässigkeit. Ohne vollständige Bewertungen werden Preis und Zeit auf 100 Punkte normiert.
+
+## Dashboard
+
+Nach der Anmeldung öffnet „Dashboard“ den Bericht. Der Zeitraum von drei, sechs oder zwölf Kalendermonaten bezieht sich auf die Freigaben (UTC, laufender Monat eingeschlossen). Die weiteren Karten zeigen den aktuellen Stand. Die Anzeige aktualisiert sich bei sichtbarem Tab im Minutenabstand.
+
+- Die Industrie zählt Freigaben laut Audit, auch wenn die Zustellung noch aussteht. Für Café und Pizzeria zählen die Entscheidungen des Einkaufs separat.
+- Nur der Einkauf sieht Schätzungen zu heutigen Bezugspreisen und günstigere Alternativen für offene Vorschläge. Unbekannte Preise werden ausgelassen. Es handelt sich um keine Buchhaltungswerte.
+- Die Lieferübersicht zeigt erhaltene Mengen und aktuell überfällige Aufträge mit ERP-Referenz. Die Warnungen erfassen auch offene Zugänge ohne zugeordneten Vorschlag.
+- Die Prognosekarte zeigt den mittleren absoluten Fehler des letzten gespeicherten Modellvergleichs pro Artikel.
+- „Excel-XML“ exportiert eine SpreadsheetML-Arbeitsmappe mit mehreren Tabellen. „Drucken / PDF“ öffnet den Druckdialog. Die optionale Zusammenfassung nutzt das lokale Modell und betrachtet zwölf Kalendermonate sowie die aktuelle Warnlage aller Industrieartikel.

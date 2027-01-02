@@ -315,3 +315,10 @@ button:disabled { cursor: default; opacity: .58; }
 .policy-sources { display: grid; gap: .5rem; margin-block: .8rem; }
 .policy-sources button { text-align: left; }
 .policy-source { margin-top: .75rem; border-left: 3px solid #7fa8f8; padding-left: .75rem; }
+
+@media print {
+  .shell:has(sc-dashboard) .navigation,.shell:has(sc-dashboard) .top,.shell:has(sc-dashboard) .order-tools,
+  .shell:has(sc-dashboard) ~ sc-guide-chat {display:none}
+  .shell:has(sc-dashboard){display:block}
+  .shell:has(sc-dashboard) main{width:100%;padding:0}
+}

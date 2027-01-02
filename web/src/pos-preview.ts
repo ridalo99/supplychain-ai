@@ -158,13 +158,15 @@ export function cafePlan(sales:Sale[], location:string, stock:number[]) {
           <div class="actions">
             @for (loc of ['Nord','Sued']; track loc) {
               <button type="button" [class.secondary]="location()!==loc" [attr.aria-pressed]="location()===loc"
-                [disabled]="loc==='Nord' ? !data.north : !data.south" (click)="location.set(loc)">Filiale {{loc==='Nord'?'Nord':'Süd'}}</button>
+                [disabled]="loc==='Nord' ? !data.north : !data.south" (click)="location.set(loc);stockInfo.set('')">Filiale {{loc==='Nord'?'Nord':'Süd'}}</button>
             }
           </div>
           @if (plan(); as plan) {
             <h2>{{profile()==='pizzeria'?'Pizzeria':'Café'}} {{location()==='Nord'?'Nord':'Süd'}} · Bestellvorschlag</h2>
             <p>{{filename()}} · Wir rechnen für den nächsten Tag mit denselben Verkäufen wie am {{plan.day}} (UTC).
-              Nur gültige, eindeutige Zeilen zählen. Die Lagerbestände sind veränderbare Beispielwerte.</p>
+              Nur gültige, eindeutige Zeilen zählen. Die Anfangsbestände sind Beispiele.</p>
+            <button type="button" class="secondary" (click)="useInventory()">Filialbestand übernehmen</button>
+            @if(stockInfo()){<p role="status">{{stockInfo()}}</p>}
             @if (plan.unmapped.length) {
               <p>Für folgende Artikel ist in diesem Zutatenplan noch kein Rezept hinterlegt: {{plan.unmapped.join(', ')}}.</p>
             }
@@ -236,6 +238,17 @@ export class PosPreview {
   readonly api=input.required<Api>();
   readonly nemotronAvailable=input(false);
   readonly draftIds=signal<Record<string,string>>({});
+  readonly stockInfo=signal('');
+  async useInventory(){
+    const loc=this.location(), profile=this.profile();
+    try{
+      const items=await this.api().ingredients(loc);
+      if(loc!==this.location()||profile!==this.profile())return;
+      const counts=this.plan().rows.map(row=>items.find(m=>m.sku===row.id && m.unit===row.unit)?.quantity??-1);
+      this.stock.update(s=>({...s,[loc]:counts}));
+      this.stockInfo.set(counts.includes(-1)?'Fehlende Bestände bitte ergänzen.':'Bestände aus dem Lager übernommen.');
+    }catch{this.stockInfo.set('Filialbestand nicht verfügbar.');}
+  }
   readonly validStock=computed(()=>this.draft().stock.every(n=>Number.isInteger(n) && n>=0 && n<=999999999));
   readonly sending=signal(false);
   readonly sendError=signal('');
@@ -264,7 +277,7 @@ export class PosPreview {
   readonly location=signal('Nord');
   readonly stock=signal(opening.cafe);
   readonly plan=computed(()=>ingredientPlan(this.result()?.sales??[],this.location(),this.stock()[this.location()],this.profile()));
-  reset(){this.stock.set({...opening[this.profile()]});}
+  reset(){this.stockInfo.set('');this.stock.set({...opening[this.profile()]});}
   change(i:number,event:Event){
     const input=event.target as HTMLInputElement;
     const value=input.validity.valid ? input.valueAsNumber : -1;

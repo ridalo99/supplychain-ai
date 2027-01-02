@@ -73,7 +73,7 @@ public class ProposalAssistant {
             ? "Im Menü „Lieferanten“ kannst du nach Firma oder Artikelnummer suchen und Anbieter anlegen."
             : "Das Lieferantenverzeichnis findest du mit der Rolle Einkauf unter „Lieferanten“. Die Disposition kann es nicht bearbeiten.";
         String advice = food
-            ? "Für Zutaten frag bei regionalen Lebensmittelgroßhändlern und Erzeugern nach. Vergleiche Preise je kg oder Liter, Lieferfenster, Mindestmengen und Kühlkette. Für Zutaten sind keine Angebote verknüpft."
+            ? "Für Zutaten frag bei regionalen Lebensmittelgroßhändlern und Erzeugern nach. Vergleiche Preise je kg oder Liter, Lieferfenster, Mindestmengen und Kühlkette. Im Lieferantenverzeichnis kann der Einkauf die hinterlegten Zutatenpreise vergleichen."
             : "Neue Anbieter findest du etwa über Herstellerverzeichnisse und Fachverbände. Vergleiche Nettogesamtpreis, Mindestmenge und Liefertermin.";
         return new Reply("supplier_help", "facts", access + " " + advice + " " + comparison,
             buyer ? "directory" : null, null, null, null, List.of());
@@ -276,6 +276,47 @@ public class ProposalAssistant {
         return Tool.DELAY.name.equals(function.path("name").asText())
             && arguments.isObject() && arguments.size() == 1
             && delay.isIntegralNumber() && delay.canConvertToInt() && delay.intValue() == days;
+    }
+
+    private static final List<String> DOMAINS = List.of("INVENTORY","FORECAST","PROCUREMENT","SUPPLIER","INGREDIENTS");
+
+    static List<String> validatePlan(String raw) {
+        try {
+            var node=new com.fasterxml.jackson.databind.ObjectMapper()
+                .enable(com.fasterxml.jackson.databind.DeserializationFeature.FAIL_ON_TRAILING_TOKENS).readTree(raw);
+            if(node==null || !node.isObject() || node.size()!=1 || !node.path("tools").isArray() || node.path("tools").size()>3) return List.of();
+            var plan=new java.util.LinkedHashSet<String>();
+            for(var item:node.path("tools")){
+                if(!item.isTextual() || !DOMAINS.contains(item.asText()))return List.of();
+                plan.add(item.asText());
+            }
+            return List.copyOf(plan);
+        } catch(java.io.IOException e){return List.of();}
+    }
+
+    List<String> plan(String question,boolean cloud) {
+        if(cloud?nvidiaKey.isBlank():model.isBlank()) return List.of();
+        var messages=List.of(Map.of("role","system","content","""
+            Wähle die für die Frage benötigten lesenden ERP-Werkzeuge, auch mehrere.
+            INVENTORY für Bestand, Reservierungen und Zulauf. FORECAST für Bedarfsprognose und Genauigkeit.
+            PROCUREMENT für Bestellvorschläge und Bestellvorbereitung. SUPPLIER für Einsparungen und Angebotsvergleich.
+            INGREDIENTS für Zutaten von Café oder Pizzeria. Bei allgemeiner Hilfe, Begriffen und Navigation leere Liste.
+            Nur direkt benötigte Werkzeuge, maximal drei. Keine Aktionen oder Argumente. Antworte nur als JSON.
+            Frage: Wie viel ist verfügbar? Antwort: {"tools":["INVENTORY"]}
+            Frage: Wie ändere ich mein Konto? Antwort: {"tools":[]}
+            Frage: Nenne Bedarf und Sparpotenzial. Antwort: {"tools":["FORECAST","SUPPLIER"]}
+            Frage: Was fehlt im Café? Antwort: {"tools":["INGREDIENTS"]}
+            """),Map.of("role","user","content",question));
+        try {
+            if(cloud){
+                String raw=nemotron(nvidia,nvidiaKey,messages,"");
+                return raw==null?List.of():validatePlan(raw);
+            }
+            var response=ollama.post().uri("/api/chat").body(Map.of("model",model,"stream",false,
+                "format","json","messages",messages,"options",Map.of("temperature",0,"num_predict",80)))
+                .retrieve().body(JsonNode.class);
+            return response==null?List.of():validatePlan(response.path("message").path("content").asText());
+        }catch(RestClientException ex){return List.of();}
     }
 
     private JsonNode askModel(List<?> tools, String instruction, String question) {

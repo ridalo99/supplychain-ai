@@ -1,3 +1,4 @@
+import {Dashboard} from './dashboard';
 import {GuideChat} from "./guide-chat";
 import { SupplierDirectory } from './supplier-directory';
 import { CafeInbox } from './cafe-inbox';
@@ -16,7 +17,7 @@ import { Inventory } from './inventory';
 
 registerLocaleData(localeDe);
 
-type Page = 'partner' | 'vorgaenge' | 'import' | 'wissen' | 'vorgang' | 'lager';
+type Page = 'dashboard' | 'partner' | 'vorgaenge' | 'import' | 'wissen' | 'vorgang' | 'lager';
 type Section = 'uebersicht' | 'prognose' | 'lieferanten' | 'audit';
 type Destination = { page: Exclude<Page, 'vorgang' | 'lager'> } | { page: 'lager'; sku?: string }
   | { page: 'vorgang'; id: string; section: Section; receipt?: boolean };
@@ -27,7 +28,7 @@ const QUEUE_LABELS: Record<Queue, string> = {
 
 @Component({
   selector: 'sc-workbench',
-  imports: [GuideChat, SupplierDirectory, CafeInbox, PosPreview, CurrencyPipe, DatePipe, DecimalPipe, PercentPipe, FormsModule, ForecastChart, PolicySearch, Receiving, ProposalQuestions, Inventory],
+  imports: [Dashboard, GuideChat, SupplierDirectory, CafeInbox, PosPreview, CurrencyPipe, DatePipe, DecimalPipe, PercentPipe, FormsModule, ForecastChart, PolicySearch, Receiving, ProposalQuestions, Inventory],
   templateUrl: './workbench.html',
   host: {
     '(window:popstate)': 'restoreLocation()',
@@ -210,7 +211,7 @@ class Workbench {
     const params = new URLSearchParams(location.search);
     const id = params.get('vorgang') ?? '';
     const page = params.get('ansicht');
-    if (page === 'import' || page === 'partner') return { page };
+    if (page === 'dashboard' || page === 'import' || page === 'partner') return { page };
     if (page === 'lager') return { page, sku: params.get('artikel')?.slice(0, 100) || undefined };
     if (page === 'wissen' || location.hash === '#policy-title') return { page: 'wissen' };
     if (!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id)) {

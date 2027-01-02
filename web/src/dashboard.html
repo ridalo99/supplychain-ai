@@ -1,0 +1,88 @@
+<div class="line tools">
+  <small>Stand {{updated || 'wird geladen'}} · Aktualisierung jede Minute</small>
+  <div class="line">
+    <button class="secondary" [disabled]="busy()||thinking()" (click)="load()">Aktualisieren</button>
+    <button class="secondary" [disabled]="!report()" (click)="excel()">Excel-XML</button>
+    <button class="secondary" [disabled]="!report()" (click)="print()">Drucken / PDF</button>
+  </div>
+</div>
+@if(error()){<p role="alert">Aktualisierung fehlgeschlagen. Angezeigte Daten können veraltet sein.</p>}
+@if(report();as d){
+  <section class="panel">
+    <div class="line"><h2>Freigaben</h2><div class="line">
+      @for(n of [3,6,12];track n){<button class="secondary" [attr.aria-pressed]="span()===n" (click)="span.set(n);chosen.set('')">{{n}} Monate</button>}
+    </div></div>
+    <p class="muted">{{months()[0].period}} bis {{months().at(-1)?.period}} · einschließlich des laufenden Monats, UTC</p>
+    <div class="cards">
+      <div><small>Industrieaufträge</small><strong>{{total().orders}}</strong></div>
+      <div><small>Bestellmenge Industrie</small><strong>{{total().units}} Stk.</strong></div>
+      @if(d.savings){<div><small>Netto geschätzt</small><strong>{{total().priced?money(total().cost):'–'}}</strong><small>{{total().priced}} von {{total().orders}} mit Preis</small></div>}
+      @if(selected()?.cafe!=null){<div><small>Café und Pizzeria</small><strong>{{total().food}}</strong><small>Freigaben</small></div>}
+    </div>
+    <div class="line"><h3>Industrie im Monatsverlauf</h3>
+      <div class="line"><button class="secondary" [attr.aria-pressed]="metric()==='approvals'" (click)="metric.set('approvals')">Aufträge</button>
+      <button class="secondary" [attr.aria-pressed]="metric()==='units'" (click)="metric.set('units')">Stück</button>
+      @if(d.savings){<button class="secondary" [attr.aria-pressed]="metric()==='cost'" (click)="metric.set('cost')">Netto (€)</button>}</div>
+    </div>
+    <div class="chart">
+      @for(m of months();track m.period){
+        <button class="bar" [class.active]="selected()?.period===m.period" [attr.aria-label]="m.period+' · '+value(m)" [title]="value(m)" (click)="chosen.set(m.period)">
+          <span [style.height.%]="100*(m[metric()]??0)/peak()"></span><small>{{period(m)}}</small>
+        </button>
+      }
+    </div>
+    @if(selected();as m){
+      <p class="detail">{{m.period}} · {{m.approvals}} Industrieaufträge · {{m.units}} Stück
+        @if(d.savings){ · {{money(m.cost)}} netto geschätzt }
+        @if(m.cafe!=null){ · Café {{m.cafe}} · Pizzeria {{m.pizza}} }
+      </p>
+    }
+    @if(d.savings){<small>Schätzung aus freigegebener Menge und aktuellem Bezugspreis. Fehlende Preise bleiben unberücksichtigt. Rechnungsbeträge liegen nicht vor.</small>}
+  </section>
+  <div class="grid">
+    <section class="panel">
+      <h2>Handlungsbedarf</h2>
+      <p>{{warnings().length}} von {{d.stock.length}} Industrieartikeln mit Warnung</p>
+      @for(i of warnings();track i.sku){
+        <div class="warning"><a [href]="'?ansicht=lager&artikel='+i.sku" (click)="inventory.emit({event:$event,sku:i.sku})">{{i.sku}} · {{i.name}} →</a>
+          @if(i.late){<p>{{i.late}} Stück überfällig. Liefertermin prüfen.</p>}
+          @if(i.available<=i.safety){<p>{{i.available}} frei bei {{i.safety}} Stück Sicherheitsbestand. Nachschub prüfen.</p>}
+        </div>
+      } @empty {<p>Keine überfälligen Liefermengen oder kritischen Bestände.</p>}
+      <button class="secondary" [disabled]="thinking()||busy()" (click)="summarize()">{{thinking()?'Analyse läuft …':'Lokale KI-Zusammenfassung'}}</button>
+      @if(analysis()){<p role="status">{{analysis()}}</p>}
+    </section>
+    <section class="panel">
+      <h2>Industriebestand</h2>
+      @if(d.savings){<strong>{{values().length?money(capital()):'–'}}</strong><small>Lagerwert geschätzt · {{values().length}} von {{d.stock.length}} Artikeln mit aktuellem Bezugspreis</small>}
+      @for(i of d.stock;track i.sku){
+        <div class="item"><div class="line"><b>{{i.sku}}</b><span>{{i.available}} frei / {{i.physical}} Stück</span></div>
+        <meter min="0" [max]="i.physical || 1" [value]="i.available" [attr.aria-label]="i.name"></meter></div>
+      }
+    </section>
+    <section class="panel">
+      <h2>Wareneingänge</h2>
+      <small>Erhaltene Mengen je Lieferant · alle übertragenen Industrieaufträge</small>
+      @for(v of d.vendors;track v.supplier){
+        <div class="item"><b>{{v.supplier}}</b><progress [value]="v.received" [max]="v.ordered" [attr.aria-label]="v.supplier"></progress>
+        <small>{{v.received}} von {{v.ordered}} Stück · {{v.overdue}} von {{v.orders}} Aufträgen überfällig</small></div>
+      } @empty {<p>Keine übertragenen Bestellungen.</p>}
+    </section>
+    <section class="panel">
+      <h2>Prognosefehler</h2>
+      <small>Mittlere absolute Abweichung (MAE) in Stück im letzten Modellvergleich. Kleine Werte sind besser.</small>
+      @for(f of d.forecasts;track f.sku){
+        <div class="item"><b>{{f.sku}}</b> · {{f.cutoff}}<p>Modell {{f.candidate?.toFixed(2)??'–'}} · Basis {{f.baseline?.toFixed(2)??'–'}}</p></div>
+      } @empty {<p>Noch keine Prognosen gespeichert.</p>}
+    </section>
+  </div>
+  @if(d.savings){
+    <section class="panel">
+      <h2>Einsparpotenzial</h2>
+      <small>Bis zu fünf offene Vorschläge mit günstigeren, fristgerechten Alternativen. Mindestmengen sind berücksichtigt.</small>
+      @for(s of d.savings;track $index){
+        <div class="item line"><span>{{s.sku}} · {{s.ref}} · {{s.supplier}}</span><b>{{money(s.potential)}} günstiger</b></div>
+      } @empty {<p>Keine günstigere Alternative mit vergleichbaren Preisen gefunden.</p>}
+    </section>
+  }
+}

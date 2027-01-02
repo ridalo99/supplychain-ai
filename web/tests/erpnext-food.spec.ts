@@ -43,3 +43,18 @@ test('Websuche filtert Quellen und bereitet Lieferanten ohne Speichern vor',asyn
   await page.getByText('Als Lieferant vorbereiten').click();
   await expect(page.getByLabel('Firmenname')).toHaveValue('CHEFS CULINAR');
 });
+
+test('Kostenlose Lieferantensuche zeigt Limit und lässt den Weblink verfügbar',async({page})=>{
+  await page.route('**/api/suppliers/search?*',route=>route.fulfill({status:429,json:{}}));
+  await page.goto('/?ansicht=partner');
+  await page.getByLabel('Benutzername').fill('approver');
+  await page.getByLabel('Passwort').fill(demoPassword('approver'));
+  await page.getByRole('button',{name:'Anmelden'}).click();
+  await page.getByLabel('Produkt',{exact:true}).fill('Pizzamehl');
+  await page.getByText('Kostenlos mit Tavily suchen').click();
+  await expect(page.getByText(/Das kostenlose Suchlimit/)).toBeVisible();
+  await expect(page.getByText('Im Web nach Lieferanten suchen')).toBeVisible();
+  await page.route('**/api/suppliers/search?*',route=>route.fulfill({json:[{title:'Testmühle',url:'https://example.org/',snippet:'2 EUR/kg'}]}));
+  await page.getByText('Kostenlos mit Tavily suchen').click();
+  await expect(page.getByRole('link',{name:/Testmühle/})).toHaveAttribute('href','https://example.org/');
+});

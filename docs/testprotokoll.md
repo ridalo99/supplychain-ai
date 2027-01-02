@@ -1,5 +1,20 @@
 # Testprotokoll
 
+## 2. Januar 2027 · Dashboard, Chat und Zutaten
+
+Die folgenden Ergebnisse stammen aus getrennten lokalen Läufen mit Demodaten.
+
+| Prüfung | Ergebnis |
+|---|---|
+| Maven und JUnit | 34 bestanden, zwei übersprungen |
+| Angular | Produktionsbuild erfolgreich |
+| [Dashboard](../web/tests/dashboard.spec.ts) | Zwei Tests bestanden. Rollenrechte, Monatsauswahl, XML-Ausgabe, mobile Breite und Druckansicht geprüft |
+| [KI-Chat](../web/tests/guide.spec.ts) | Drei Tests bestanden. Navigation, Datenzugriff, getrennte Gesprächsspeicher und Vorschläge ohne Freigabe geprüft |
+| [Zutaten](../web/tests/ingredients.spec.ts) und Lieferanten | Fünf gezielte Tests bestanden. Filialbestand, zwei Zutaten pro Lieferant, Einheiten, Vergleich und bestehende Industrieartikel geprüft |
+| [Websuche](../web/tests/erpnext-food.spec.ts) | Zwei Browserprüfungen bestanden. Treffer und Suchlimit simuliert. Der Live-Aufruf lieferte HTTP 429 |
+
+Der lokale Modelltest zeigte zunächst eine falsche Aussage über überfällige Lieferungen. Die endgültige Fassung berechnet die Zahlen im Backend und prüft die Aktionsauswahl des Modells. Die erneute Abfrage meldete für den Testbestand 180 überfällige Stück. Der Excel-Test prüft die XML-Struktur, die Darstellung in Desktop-Excel wurde nicht geprüft.
+
 ## 1. Januar 2027 · Beschaffungsprüfung und Lieferantenverwaltung
 
 Die Tests verwendeten eine isolierte lokale PostgreSQL-Datenbank und die ERP-Sandbox mit synthetischen Daten.

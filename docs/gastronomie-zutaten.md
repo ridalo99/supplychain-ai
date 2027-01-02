@@ -51,3 +51,11 @@ Nach der Berechnung speichert „Entwurf speichern und KI-Assistent öffnen“ d
 Der Assistent erklärt Bedarf, Bestand und Fehlmengen anhand der gespeicherten Daten. Bei der Lieferantensuche nennt er Bezugsquellen und Vergleichskriterien. Er recherchiert keine aktuellen Marktpreise. Die Nutzung der NVIDIA-API ist optional.
 
 Unter „Vorgänge“ öffnet sich die Bestellung nach der Freigabe im Abschnitt „Freigegebene Bestellungen“. Die Bestellliste zeigt nur Zutaten mit Fehlmengen. „Bestellung prüfen“ fragt den Assistenten nach den zu bestellenden und bei Anlieferung zu kontrollierenden Mengen. Die Freigabe löst keinen Lieferantenversand aus.
+
+## Materialien und Lieferanten
+
+„Lager & Bestände“ enthält die neun Rezeptzutaten im Bereich „Materialien · Café und Pizzeria“. In der Disposition oder im Lager die Filiale wählen, die gezählte Menge erfassen und die jeweilige Zeile speichern. Nicht erfasste Mengen bleiben unbekannt. Die Versionsprüfung verhindert, dass eine ältere Ansicht eine neuere Zählung überschreibt.
+
+Im Absatzimport übernimmt „Filialbestand übernehmen“ die gespeicherten Werte für die ausgewählte Filiale. Fehlende Werte müssen ergänzt werden. Änderungen im Import verändern keine Zählung. Bereits gespeicherte Vorgänge behalten ihren ursprünglichen Stand.
+
+Unter „Lieferanten“ lassen sich über „Artikel hinzufügen“ auch Zutaten dem jeweiligen Lieferanten zuordnen. Einkaufspreise und Mindestmengen beziehen sich auf Kilogramm, Liter oder Stück. Der Vergleich verwendet ganze Einkaufseinheiten. Der Lieferant für den ERPNext-Demoexport bleibt separat konfiguriert.

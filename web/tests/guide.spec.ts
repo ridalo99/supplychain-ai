@@ -47,3 +47,32 @@ test('Betriebsdaten im Chat bleiben rollenabhängig',async({request})=>{
   expect(await ask('planner','Wo kann ich sparen?')).toContain('vorbehalten');
   expect(await ask('auditor','Welche Zutaten fehlen?')).toContain('Nur Einkauf');
 });
+
+test('Warnungen, kontogetrennter Speicher und Vorbereitung ohne Freigabe',async({page,request})=>{
+  test.skip(process.env['GUIDE_ISOLATED']!=='1','Benötigt eine leere Testdatenbank');
+  const headers=(user:string)=>({Authorization:'Basic '+Buffer.from(user+':'+demoPassword(user)).toString('base64')});
+  const id=crypto.randomUUID();
+  const data=await (await request.get('/demo-absatz.json')).json();
+  expect((await request.put('/api/imports/'+id,{headers:headers('planner'),data})).ok()).toBeTruthy();
+  await page.goto('/?ansicht=vorgaenge');
+  await page.getByLabel('Benutzername').fill('planner');
+  await page.getByLabel('Passwort').fill(demoPassword('planner'));
+  await page.getByRole('button',{name:'Anmelden'}).click();
+  await page.getByRole('button',{name:/KI-Chat.*Warnung/}).click();
+  const chat=page.getByRole('region',{name:'KI-Chat'});
+  await expect(chat).toContainText('überfällig');
+  await chat.getByText('Prüfe Prognose und Bestellvorschläge').click();
+  await chat.getByText('Vorschlag für Einkauf berechnen').click();
+  await expect(chat.getByText('Vorgang prüfen →')).toBeVisible();
+  expect((await (await request.get('/api/proposals/'+id,{headers:headers('planner')})).json()).status).toBe('PROPOSED');
+  await chat.getByText('Gespräch speichern oder laden').click();
+  await chat.getByRole('button',{name:'Speichern',exact:true}).click();
+  await expect(chat).toContainText('Gespräch gespeichert.');
+  expect(await (await request.get('/api/guide/memory',{headers:headers('approver')})).json()).toEqual([]);
+  await chat.getByText('Chat löschen').click();
+  await chat.getByRole('button',{name:'Laden',exact:true}).click();
+  await expect(chat).toContainText('Frühere Daten');
+  await chat.getByText('Speicher löschen').click();
+  await expect(chat).toContainText('Gespeichertes Gespräch gelöscht.');
+  expect(await (await request.get('/api/guide/memory',{headers:headers('planner')})).json()).toEqual([]);
+});

@@ -11,27 +11,62 @@ class BusinessFacts {
     BusinessFacts(JdbcClient db) { this.db=db; }
     private static final Pattern SKU=Pattern.compile("(?i)\\b[a-z]+-[0-9]+\\b");
 
-    String lookup(String question, String role) {
+    record Candidate(UUID id,String sku,String date,boolean calculate){}
+    record Result(String text,List<Candidate> candidates,List<String> tools){}
+    private enum Tool { INVENTORY, FORECAST, PROCUREMENT, SUPPLIER, INGREDIENTS }
+
+    Result lookup(String question,String role,List<String> selected) {
         String q=question.toLowerCase(Locale.GERMAN);
         if(q.matches("(?s)^(was bedeutet|was ist ein|erkläre mir den begriff|wie funktioniert).*")) return null;
         var match=SKU.matcher(question);
         String sku=match.find()?match.group().toUpperCase(Locale.ROOT):"";
         boolean buyer=role.equals("Einkauf"), plan=role.equals("Disposition");
-        if(q.matches("(?s).*(pizz|café|cafe|zutaten|mehl|milch|bohnen|mozzarella).*")) {
-            if(!buyer&&!plan) return "Nur Einkauf und Disposition haben Zugriff auf Gastronomie-Vorgänge.";
-            return ingredients(q);
+        var tools=EnumSet.noneOf(Tool.class);
+        for(var t:Tool.values()) if(selected.contains(t.name())) tools.add(t);
+        if(q.matches("(?s).*(pizz|café|cafe|zutaten|mehl|milch|bohnen|mozzarella).*")){
+            tools.add(Tool.INGREDIENTS);
+            if(sku.isEmpty()&&!q.contains("industrie")) tools.retainAll(EnumSet.of(Tool.INGREDIENTS));
+        } else {
+            if(!sku.isEmpty())tools.remove(Tool.INGREDIENTS);
+            if(q.matches("(?s).*(sparen|einspar|sparpotenzial|teuer|günstig|billiger|preise vergleichen|angebote vergleichen).*")) tools.add(Tool.SUPPLIER);
+            if(q.matches("(?s).*(bestellen|bestellvorsch|freigabe nötig|nachkaufen|einkaufen|beschaffen|bestellung vorbereiten).*")) tools.add(Tool.PROCUREMENT);
+            if(q.matches("(?s).*(prognos|forecast|bedarf vorhersagen).*")) tools.add(Tool.FORECAST);
+            if(q.matches("(?s).*(bestand|bestände|lager|knapp|engpäss|engpass|wareneingäng|lieferungen|ausgehen).*")) tools.add(Tool.INVENTORY);
         }
-        if(q.matches("(?s).*(sparen|einspar|sparpotenzial|teuer|teurer|günstig|billiger|preise vergleichen|angebote vergleichen).*")) {
-            if(!buyer) return "Der globale Angebotsvergleich ist dem Einkauf vorbehalten.";
-            return offers(sku);
+        if(tools.isEmpty()&&!sku.isEmpty())tools.add(Tool.INVENTORY);
+        if(tools.isEmpty())return null;
+        var sections=new ArrayList<String>();
+        var candidates=new ArrayList<Candidate>();
+        for(var tool:tools) {
+            sections.add(switch(tool){
+                case INVENTORY -> inventory(sku);
+                case FORECAST -> buyer||plan?forecast(sku):"Prognosen im Chat sind für Einkauf und Disposition verfügbar.";
+                case SUPPLIER -> buyer?offers(sku):"Der globale Angebotsvergleich ist dem Einkauf vorbehalten.";
+                case INGREDIENTS -> buyer||plan?ingredients(q):"Nur Einkauf und Disposition haben Zugriff auf Gastronomie-Vorgänge.";
+                case PROCUREMENT -> {
+                    if(!buyer&&!plan)yield "Bestellvorschläge im Chat sind für Einkauf und Disposition verfügbar.";
+                    candidates.addAll(db.sql("""
+                        select i.id,i.sku,i.created_at::date,p.id is null
+                        from sales_import i left join proposal p on p.id=i.id
+                        where (?='' or i.sku=?) and ((p.status='PROPOSED' and p.quantity>0) or (p.id is null and ?))
+                        order by i.created_at desc,i.id limit 5
+                        """).params(sku,sku,plan).query((r,i)->new Candidate(r.getObject(1,UUID.class),r.getString(2),r.getString(3),r.getBoolean(4))).list());
+                    yield proposals(sku);
+                }
+            });
         }
-        if(q.matches("(?s).*(bestellen|bestellvorsch|freigabe nötig|nachkaufen|einkaufen|beschaffen).*")) {
-            if(!buyer&&!plan) return "Bestellvorschläge im Chat sind für Einkauf und Disposition verfügbar.";
-            return proposals(sku);
-        }
-        if(!sku.isEmpty()||q.matches("(?s).*(bestand|bestände|lager|knapp|engpäss|engpass|wareneingäng|lieferungen|ausgehen).*"))
-            return inventory(sku);
-        return null;
+        return new Result(String.join("\n\n",sections),candidates,tools.stream().map(Enum::name).toList());
+    }
+
+    private String forecast(String sku){
+        var rows=db.sql("""
+            select distinct on (sku) sku,forecast->>'cutoff',lead_days,forecast->>'demand',
+                forecast->>'candidateMae',forecast->>'baselineMae'
+            from proposal where (?='' or sku=?) order by sku,forecast->>'cutoff' desc,id limit 10
+            """).params(sku,sku).query((r,i)->"%s · Stand %s · Bedarf für %d Tage %s Stück · MAE Modell %s / Basis %s"
+                .formatted(r.getString(1),r.getString(2),r.getInt(3),r.getString(4),
+                    Objects.toString(r.getString(5),"–"),Objects.toString(r.getString(6),"–"))).list();
+        return rows.isEmpty()?"Keine gespeicherte Prognose gefunden.":"Letzte gespeicherte Prognosen pro Artikel · vor Verwendung Datum prüfen.\n"+String.join("\n",rows);
     }
 
     private String inventory(String sku) {

@@ -14,8 +14,8 @@ class Guide {
 
     record Turn(@NotBlank @Size(max=500) String question, @NotBlank @Size(max=900) String answer) {}
     record Request(@NotBlank @Size(max=500) String question, @Size(max=3) List<@Valid @NotNull Turn> history) {}
-    record Answer(String message, String mode, String analysis) {
-        Answer(String message,String mode){this(message,mode,null);}
+    record Answer(String message, String mode, String analysis, List<BusinessFacts.Candidate> candidates, List<String> tools) {
+        Answer(String message,String mode){this(message,mode,null,List.of(),List.of());}
     }
 
     @PostMapping("/api/guide")
@@ -38,10 +38,12 @@ class Guide {
                 }
             }
         }
-        String data=facts.lookup(lookup,role);
+        var plan=assistant.plan(lookup,cloud);
+        var data=facts.lookup(lookup,role,plan);
         if(data!=null) {
-            String analysis=data.contains("\n") ? assistant.explainBusiness(lookup,data,cloud) : null;
-            return new Answer(data,analysis==null?"ERP-Daten":cloud?"ERP-Daten · NVIDIA":"ERP-Daten · Lokale KI",analysis);
+            String analysis=data.text().contains("\n") ? assistant.explainBusiness(lookup,data.text(),cloud) : null;
+            String mode="ERP-Daten"+(plan.stream().anyMatch(data.tools()::contains)?" · KI-Auswahl":" · Direktabfrage");
+            return new Answer(data.text(),mode+(analysis==null?"":cloud?" · NVIDIA":" · Lokale KI"),analysis,data.candidates(),data.tools());
         }
         String help = switch (page) {
             case "import" -> "Absatzimport: Verkaufsdaten prüfen, Zutatenbedarf für Café oder Pizzeria berechnen und als Entwurf speichern oder an den Einkauf senden.";

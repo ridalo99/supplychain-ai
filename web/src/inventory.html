@@ -15,6 +15,30 @@
         <input type="checkbox" [ngModel]="openOnly()" (ngModelChange)="changeOpenOnly($event)"> Nur Artikel mit offenen Lieferungen
       </label>
     </div>
+    @if (!openOnly()) {
+      <details [open]="!!search() && shown().length>0">
+        <summary>Materialien · Café und Pizzeria ({{shown().length}})</summary>
+        <p>Bestand je Filiale. Ein leeres Feld bedeutet, dass noch keine Menge erfasst wurde.</p>
+        <label>Filiale der Zutaten
+          <select [disabled]="saving()" [ngModel]="branch()" (ngModelChange)="branch.set($event)">
+            <option value="Nord">Nord</option><option value="Sued">Süd</option>
+          </select>
+        </label>
+        @if(stockNote()){<p role="status">{{stockNote()}}</p>}
+        @for(item of shown();track item.sku){
+          <div class="order-head">
+            <label>{{item.profile}} · {{item.name}} ({{item.unit}})
+              <input type="number" min="0" max="999999999" step="1" [disabled]="!canCount()||saving()" [(ngModel)]="item.quantity" #qty>
+            </label>
+            @if(canCount()){
+              <button type="button" class="secondary" [disabled]="saving()||item.quantity===null||!qty.validity.valid" (click)="record(item)">{{item.name}} speichern</button>
+            }
+          </div>
+        }
+        @if(!canCount()){<p>Disposition und Lager können Bestände erfassen.</p>}
+      </details>
+      <h3>Industrieartikel</h3>
+    }
     @if (loading()) {
       <p class="muted" role="status">Artikel werden geladen.</p>
     } @else if (error()) {
