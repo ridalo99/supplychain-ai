@@ -13,4 +13,11 @@ jobs:
           java-version: '21'
           cache: maven
           cache-dependency-path: erp/pom.xml
-      - run: mvn -B -f erp/pom.xml -Ppostgres-it verify
+      - run: mvn -B -f erp/pom.xml -Ppostgres-it clean verify
+      - name: Upload Java coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: java-jacoco-report
+          path: erp/target/site/jacoco/
+          if-no-files-found: warn
