@@ -21,6 +21,19 @@ jobs:
         run: docker compose -p supplychain-ai --env-file .env.example up --build -d
       - name: Forecast tests
         run: docker compose -p supplychain-ai --env-file .env.example exec -T forecast python -m pytest -q -p no:cacheprovider
+      - name: Reproduce synthetic forecast benchmarks
+        run: |
+          docker compose -p supplychain-ai --env-file .env.example exec -T forecast python benchmark.py > forecast-benchmarks.md
+          docker compose -p supplychain-ai --env-file .env.example exec -T forecast python benchmark.py --format json > forecast-benchmarks.json
+          cat forecast-benchmarks.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload forecast benchmark results
+        uses: actions/upload-artifact@v4
+        with:
+          name: forecast-benchmarks
+          path: |
+            forecast-benchmarks.md
+            forecast-benchmarks.json
+          if-no-files-found: error
       - name: API acceptance tests
         run: python3 demo/e2e.py
       - name: Install Chromium and run browser tests
